@@ -32,6 +32,7 @@ public final class GreatCircleGame implements Game {
         new RenderParmReader(),
         new StaticModelReader(true)
     );
+    private static final String SOUNDBANK_NAME = "sound";
 
     private final Path base;
     private final PackageMapSpec spec;
@@ -59,13 +60,23 @@ public final class GreatCircleGame implements Game {
 
     @Override
     public List<String> archiveNames() {
-        return spec.maps().stream()
+        List<String> names = spec.maps().stream()
             .map(SpecMap::name)
-            .toList();
+            .collect(Collectors.toList());
+        names.add(SOUNDBANK_NAME);
+        return names;
     }
 
     @Override
     public AssetLoader open(String name) throws IOException {
+        if (!name.equals(SOUNDBANK_NAME)) {
+            return openArchive(name);
+        } else {
+            return openSoundbank();
+        }
+    }
+
+    private AssetLoader openArchive(String name) throws IOException {
         var loadedResources = ResourcesIndex.build(filterResources(spec, name), masks);
 
         var archive = Archive.layered(
@@ -85,6 +96,11 @@ public final class GreatCircleGame implements Game {
         );
 
         return new AssetLoader(archive, storageManager, List.copyOf(ASSET_READERS));
+    }
+
+    private AssetLoader openSoundbank() throws IOException {
+        var path = base.resolve(SOUNDBANK_NAME);
+        return SoundbankIndex.build(path);
     }
 
     private StreamDbIndex loadStreamDbIndex(PackageMapSpec spec) throws IOException {

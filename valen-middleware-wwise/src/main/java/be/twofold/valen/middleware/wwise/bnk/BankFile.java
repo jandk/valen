@@ -5,15 +5,17 @@ import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
 
-public record Bank(
+public record BankFile(
     BankHeader header,
     MediaIndex index,
+    HircLinks links,
     long dataOffset,
     int dataSize
 ) {
-    public static Bank read(BinaryReader reader) throws IOException {
+    public static BankFile read(BinaryReader reader) throws IOException {
         var header = (BankHeader) null;
         var index = MediaIndex.EMPTY;
+        var links = new HircLinks();
         var dataOffset = 0L;
         var dataSize = 0;
 
@@ -30,6 +32,13 @@ public record Bank(
                     dataSize = chunk.size();
                     reader.skip(chunk.size());
                 }
+                case HIRC -> {
+                    if (header != null && header.bankGeneratorVersion() == 150) {
+                        links.read(reader);
+                    } else {
+                        reader.skip(chunk.size());
+                    }
+                }
                 default -> reader.skip(chunk.size());
             }
 
@@ -40,7 +49,7 @@ public record Bank(
             throw new IOException("Bank has no BKHD chunk");
         }
 
-        return new Bank(header, index, dataOffset, dataSize);
+        return new BankFile(header, index, links, dataOffset, dataSize);
     }
 
     public long offsetOf(MediaHeader media) {

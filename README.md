@@ -97,7 +97,7 @@ For now a bit terse, but you have to start somewhere
 |------------------------------------|:--------:|:---------:|:------:|:---------:|:----------:|:----:|:-----:|
 | DOOM (2016)                        |    ✅    |    ✅     |   ✅   |    ✅     |     ✅     |  ➖  |  ✅   |
 | DOOM Eternal                       |    ✅    |    ✅     |   ✅   |    ✅     |     ✅     |  ➖  |  ✅   |
-| Indiana Jones and the Great Circle |    ✅    |    ✅     | 🟡 3/4 |    ✅     |     ❌     |  ✅  |  ❌   |
+| Indiana Jones and the Great Circle |    ✅    |    ✅     | 🟡 3/4 |    ✅     |     ❌     |  ✅  |  ✅   |
 | DOOM: The Dark Ages                |    ✅    |    ✅     |   ✅   |    ✅     |     ✅     |  ✅  |  ✅   |
 
 ✅ Supported · 🟡 Partial · ❌ Not supported · ➖ Not applicable

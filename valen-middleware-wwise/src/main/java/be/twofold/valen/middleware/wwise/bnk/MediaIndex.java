@@ -6,12 +6,12 @@ import java.io.*;
 import java.util.*;
 
 public record MediaIndex(
-    List<MediaHeader> headers
+    List<MediaHeader> media
 ) {
     public static final MediaIndex EMPTY = new MediaIndex(List.of());
 
     public MediaIndex {
-        headers = List.copyOf(headers);
+        media = List.copyOf(media);
     }
 
     public static MediaIndex read(BinaryReader reader, int size) throws IOException {

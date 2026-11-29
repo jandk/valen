@@ -59,19 +59,19 @@ final class WwiseLoader {
             var reader = BinaryReader.open(resolved);
             sources.put(resolved, reader);
 
-            var bank = Bank.read(reader);
+            var bank = BankFile.read(reader);
             loadBank(bank, resolved, excluded);
         }
     }
 
-    private void loadBank(Bank bank, Path resolved, Set<MediaId> excluded) {
-        for (var header : bank.index().headers()) {
-            if (excluded.contains(header.id())) {
+    private void loadBank(BankFile bank, Path resolved, Set<MediaId> excluded) {
+        for (var media : bank.index().media()) {
+            if (excluded.contains(media.id())) {
                 continue;
             }
-            var name = nameOf(header.id());
-            var location = new Location.FileSlice(resolved, bank.offsetOf(header), header.size());
-            assets.put(header.id(), new WwiseAsset(new WwiseAssetId(header.id(), name), location));
+            var name = nameOf(media.id());
+            var location = new Location.FileSlice(resolved, bank.offsetOf(media), media.size());
+            assets.put(media.id(), new WwiseAsset(new WwiseAssetId(media.id(), name), location));
         }
     }
 

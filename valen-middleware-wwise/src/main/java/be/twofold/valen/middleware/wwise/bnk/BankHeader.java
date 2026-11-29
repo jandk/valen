@@ -29,7 +29,7 @@ public record BankHeader(
             case 113:
                 feedbackInBankOptional = Optional.of(reader.readBool(BoolFormat.INT));
                 break;
-            case 135:
+            case 135, 150:
                 alignment = Optional.of(reader.readShort());
                 deviceAllocated = Optional.of(reader.readShort());
                 break;
