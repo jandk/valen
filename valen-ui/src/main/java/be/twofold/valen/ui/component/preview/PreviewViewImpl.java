@@ -19,6 +19,9 @@ public final class PreviewViewImpl extends AbstractView<PreviewView.Listener> im
     private final StackPane veil = new StackPane(spinner);
     private final PauseTransition spinnerDelay = new PauseTransition(Duration.millis(200));
 
+    private Tab preferredTab = previewTab;
+    private boolean selecting;
+
     public PreviewViewImpl() {
         buildUI();
     }
@@ -41,11 +44,16 @@ public final class PreviewViewImpl extends AbstractView<PreviewView.Listener> im
     @Override
     public void show(View<?> renderer, boolean hasMetadata, boolean hasRaw) {
         FX.run(() -> {
-            previewTab.setContent(renderer != null ? renderer.getFXNode() : null);
-            previewTab.setDisable(renderer == null);
-            metaTab.setDisable(!hasMetadata);
-            rawTab.setDisable(!hasRaw);
-            selectFirstEnabled();
+            selecting = true;
+            try {
+                previewTab.setContent(renderer != null ? renderer.getFXNode() : null);
+                previewTab.setDisable(renderer == null);
+                metaTab.setDisable(!hasMetadata);
+                rawTab.setDisable(!hasRaw);
+                selectTab();
+            } finally {
+                selecting = false;
+            }
         });
     }
 
@@ -61,15 +69,15 @@ public final class PreviewViewImpl extends AbstractView<PreviewView.Listener> im
         });
     }
 
-    private void selectFirstEnabled() {
-        var selected = tabPane.getSelectionModel().getSelectedItem();
-        if (selected != null && !selected.isDisable()) {
+    private void selectTab() {
+        if (!preferredTab.isDisable()) {
+            tabPane.getSelectionModel().select(preferredTab);
             return;
         }
         for (var tab : tabPane.getTabs()) {
             if (!tab.isDisable()) {
                 tabPane.getSelectionModel().select(tab);
-                return;
+                break;
             }
         }
     }
@@ -79,7 +87,13 @@ public final class PreviewViewImpl extends AbstractView<PreviewView.Listener> im
             tab.setClosable(false);
             tab.setDisable(true);
         }
+
         tabPane.getTabs().setAll(previewTab, metaTab, rawTab);
+        tabPane.getSelectionModel().selectedItemProperty().subscribe(tab -> {
+            if (!selecting && tab != null) {
+                preferredTab = tab;
+            }
+        });
 
         spinner.setMaxSize(60, 60);
         veil.setVisible(false);
