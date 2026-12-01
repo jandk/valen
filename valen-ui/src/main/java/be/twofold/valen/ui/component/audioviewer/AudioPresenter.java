@@ -9,7 +9,6 @@ import be.twofold.valen.ui.component.*;
 import javax.sound.sampled.*;
 import java.io.*;
 import java.util.*;
-import java.util.stream.*;
 
 public final class AudioPresenter extends AbstractPresenter<AudioView> implements AudioView.Listener, Viewer {
     private Clip clip;
@@ -51,7 +50,7 @@ public final class AudioPresenter extends AbstractPresenter<AudioView> implement
         }
 
         if (audioPayload.pcmAudio() != null) {
-            int playbackChannels = channelsFor(audioPayload.pcmAudio().channels());
+            int playbackChannels = channelsFor(audioPayload.pcmAudio().layout());
             var audio = Downmix.downmix(audioPayload.pcmAudio(), playbackChannels);
             var format = new AudioFormat(audio.sampleRate(), 16, playbackChannels, true, false);
             try {
@@ -67,11 +66,16 @@ public final class AudioPresenter extends AbstractPresenter<AudioView> implement
         show(audioPayload.waveform(), audioPayload.status(), audioPayload.message(), audioPayload.duration());
     }
 
-    private int channelsFor(List<AudioChannel> channels) {
-        var allChannels = new ArrayList<>(channels);
-        allChannels.remove(AudioChannel.LOW_FREQUENCY);
-        return allChannels.size() == 1
-            && allChannels.equals(AudioChannel.MONO) ? 1 : 2;
+    private int channelsFor(AudioChannelLayout layout) {
+        return switch (layout) {
+            case AudioChannelLayout.Speakers speakers -> {
+                var channels = new ArrayList<>(speakers.channels());
+                channels.remove(AudioChannel.LOW_FREQUENCY);
+                yield channels.equals(AudioChannelLayout.Speakers.MONO.channels()) ? 1 : 2;
+            }
+            case AudioChannelLayout.Ambisonic _ -> 2;
+            case AudioChannelLayout.Anonymous anonymous -> anonymous.count() == 1 ? 1 : 2;
+        };
     }
 
     private void clear(String message) {
@@ -140,23 +144,21 @@ public final class AudioPresenter extends AbstractPresenter<AudioView> implement
     }
 
     private String describe(Audio audio) {
-        var channels = channelNames(audio.channels());
+        var channels = channelNames(audio.layout());
 
         return audio.sampleRate() + " Hz" + Constants.TS_DASH +
             channels + Constants.TS_DASH +
             audio.codec();
     }
 
-    private String channelNames(List<AudioChannel> channels) {
-        if (channels.equals(AudioChannel.MONO)) {
-            return "mono";
-        } else if (channels.equals(AudioChannel.STEREO)) {
-            return "stereo";
-        } else {
-            return channels.stream()
-                .map(AudioChannel::shortName)
-                .collect(Collectors.joining(Constants.TS + "+" + Constants.TS));
-        }
+    private String channelNames(AudioChannelLayout layout) {
+        return switch (layout) {
+            case AudioChannelLayout.Speakers s when s.equals(AudioChannelLayout.Speakers.MONO) -> "mono";
+            case AudioChannelLayout.Speakers s when s.equals(AudioChannelLayout.Speakers.STEREO) -> "stereo";
+            case AudioChannelLayout.Speakers s -> String.join(Constants.TS + "+" + Constants.TS, s.labels());
+            case AudioChannelLayout.Ambisonic a -> "ambisonic (order " + a.order() + ")";
+            case AudioChannelLayout.Anonymous a -> a.count() + " channels";
+        };
     }
 
     private void resetClip() {

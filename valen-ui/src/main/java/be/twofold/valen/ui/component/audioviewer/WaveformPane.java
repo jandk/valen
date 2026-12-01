@@ -75,7 +75,7 @@ final class WaveformPane extends Pane {
             return;
         }
 
-        int channels = waveform.channels().size();
+        int channels = waveform.labels().size();
         int buckets = waveform.buckets();
         float laneHeight = (float) height / (float) channels;
 
@@ -137,8 +137,8 @@ final class WaveformPane extends Pane {
         }
 
         var background = new Background(new BackgroundFill(LABEL_BACKGROUND, CornerRadii.EMPTY, Insets.EMPTY));
-        for (var channel : waveform.channels()) {
-            var label = new Label(channel.shortName());
+        for (var text : waveform.labels()) {
+            var label = new Label(text);
             label.setTextFill(LABEL);
             label.setBackground(background);
             label.setPadding(new Insets(LABEL_PADDING));

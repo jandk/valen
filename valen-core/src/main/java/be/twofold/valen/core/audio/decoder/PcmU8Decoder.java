@@ -22,7 +22,7 @@ public final class PcmU8Decoder implements AudioDecoder {
         return new Audio(
             AudioCodec.PCM_S16_LE,
             audio.sampleRate(),
-            audio.channels(),
+            audio.layout(),
             audio.frameCount(),
             dst
         );

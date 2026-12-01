@@ -23,7 +23,7 @@ public final class SoundReader implements AssetReader.Binary<Audio, Asset> {
         return new Audio(
             AudioCodec.OGG_OPUS,
             format.samplesPerSec(),
-            VorbisChannelOrder.fromWave(wem.toChannels()),
+            wem.toLayout(),
             Math.toIntExact(wem.data().declaredSize()) / format.blockAlign(),
             reader.readRemaining()
         );

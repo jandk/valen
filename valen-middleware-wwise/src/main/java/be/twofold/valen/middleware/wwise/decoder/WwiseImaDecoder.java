@@ -33,7 +33,7 @@ public final class WwiseImaDecoder extends AdpcmDecoder {
 
     @Override
     protected int blockSize(Audio audio) {
-        return 36 * audio.channels().size();
+        return 36 * audio.channelCount();
     }
 
     @Override

@@ -26,7 +26,7 @@ public final class WemReader implements AssetReader.Binary<Audio, Asset> {
         return new Audio(
             codec,
             wem.format().samplesPerSec(),
-            wem.toChannels(),
+            wem.toLayout(),
             wem.toFrameCount(),
             data
         );

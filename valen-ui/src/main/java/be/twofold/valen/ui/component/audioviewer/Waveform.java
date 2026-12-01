@@ -8,7 +8,7 @@ import wtf.reversed.toolbox.util.*;
 import java.util.*;
 
 public record Waveform(
-    List<AudioChannel> channels,
+    List<String> labels,
     int buckets,
     int frames,
     int sampleRate,
@@ -23,7 +23,7 @@ public record Waveform(
             () -> "Can only summarize PCM_S16_LE audio, got " + audio.codec());
 
         Bytes data = audio.data();
-        int numChannels = audio.channels().size();
+        int numChannels = audio.channelCount();
         int frames = Math.toIntExact(audio.frameCount());
 
         int perBucket = Math.max(1, Math.ceilDiv(frames, MAX_BUCKETS));
@@ -71,7 +71,7 @@ public record Waveform(
         }
 
         return new Waveform(
-            audio.channels(),
+            audio.layout().labels(),
             numBuckets,
             frames,
             audio.sampleRate(),

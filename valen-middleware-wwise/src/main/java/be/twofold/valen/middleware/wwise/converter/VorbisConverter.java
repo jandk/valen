@@ -43,7 +43,7 @@ final class VorbisConverter {
         this.wem = Wem.read(BinaryReader.wrap(audio.data()));
         this.reader = BinaryReader.wrap(wem.data().payload());
         this.vorbisHeader = (AkVorbisHeader) wem.format().codecHeader().orElseThrow();
-        this.audioChannels = audio.channels().size();
+        this.audioChannels = audio.channelCount();
         this.sampleRate = audio.sampleRate();
     }
 

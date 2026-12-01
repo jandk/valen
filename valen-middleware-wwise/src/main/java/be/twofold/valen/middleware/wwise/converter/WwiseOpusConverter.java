@@ -41,7 +41,7 @@ public final class WwiseOpusConverter implements AudioConverter {
         return new Audio(
             AudioCodec.OGG_OPUS,
             audio.sampleRate(),
-            VorbisChannelOrder.fromWave(audio.channels()),
+            audio.layout(),
             audio.frameCount(),
             data
         );

@@ -42,8 +42,8 @@ public final class WaveExporter implements Exporter<Audio> {
         var pcmAudio = AudioDecoder.toPcm(value);
         Check.argument(pcmAudio.isPresent(), "Unsupported audio format");
 
-        Bytes fmt = buildFormat(pcmAudio.get());
-        Bytes pcm = pcmAudio.get().data();
+        var fmt = buildFormat(pcmAudio.get());
+        var pcm = pcmAudio.get().data();
         RiffChunk.container("RIFF", "WAVE",
             RiffChunk.data("fmt ", fmt),
             RiffChunk.data("data", pcm),
@@ -55,12 +55,12 @@ public final class WaveExporter implements Exporter<Audio> {
     }
 
     private Bytes buildFormat(Audio audio) {
-        boolean extendedHeader = !audio.channels().equals(AudioChannel.MONO)
-            && !audio.channels().equals(AudioChannel.STEREO);
+        var normalHeader = audio.layout() instanceof AudioChannelLayout.Speakers speakers
+            && (speakers.equals(AudioChannelLayout.Speakers.STEREO) || speakers.equals(AudioChannelLayout.Speakers.MONO));
 
-        Bytes.Mutable format = Bytes.allocate(extendedHeader ? 40 : 16);
-        standardHeader(audio, format, extendedHeader);
-        if (extendedHeader) {
+        var format = Bytes.allocate(!normalHeader ? 40 : 16);
+        standardHeader(audio, format, !normalHeader);
+        if (!normalHeader) {
             extendedHeader(audio, format);
         }
         return format;
@@ -69,10 +69,10 @@ public final class WaveExporter implements Exporter<Audio> {
     private void standardHeader(Audio audio, Bytes.Mutable bytes, boolean extendedHeader) {
         bytes
             .setShort(0, (short) (extendedHeader ? 0xFFFE : 0x0001))
-            .setShort(2, (short) audio.channels().size())
+            .setShort(2, (short) audio.channelCount())
             .setInt(4, audio.sampleRate())
-            .setInt(8, audio.sampleRate() * audio.channels().size() * Short.BYTES)
-            .setShort(12, (short) (audio.channels().size() * Short.BYTES))
+            .setInt(8, audio.sampleRate() * audio.channelCount() * Short.BYTES)
+            .setShort(12, (short) (audio.channelCount() * Short.BYTES))
             .setShort(14, (short) 16);
     }
 
@@ -80,13 +80,18 @@ public final class WaveExporter implements Exporter<Audio> {
         bytes
             .setShort(16, (short) 22)
             .setShort(18, (short) 16)
-            .setInt(20, toChannelMask(audio.channels()));
+            .setInt(20, toChannelMask(audio.layout()));
         Guids.toBytes(KSDATAFORMAT_SUBTYPE_PCM).copyTo(bytes, 24);
     }
 
-    private int toChannelMask(List<AudioChannel> channels) {
-        return channels.stream()
-            .mapToInt(c -> 1 << c.ordinal())
-            .reduce(0, (a, b) -> a | b);
+    private int toChannelMask(AudioChannelLayout layout) {
+        if (!(layout instanceof AudioChannelLayout.Speakers(var channels))) {
+            return 0;
+        }
+        var mask = 0;
+        for (AudioChannel channel : channels) {
+            mask |= 1 << channel.ordinal();
+        }
+        return mask;
     }
 }

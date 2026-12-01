@@ -65,12 +65,13 @@ public record Wem(
         };
     }
 
-    public List<AudioChannel> toChannels() {
+    public AudioChannelLayout toLayout() {
         var config = format.channelConfig();
         int channels = format.channels();
         return switch (config.type()) {
-            case STANDARD -> AudioChannel.fromMask(config.channelMask(), channels);
-            case ANONYMOUS, AMBISONIC, OBJECTS -> AudioChannel.fromMask(0, channels);
+            case STANDARD -> AudioChannelLayout.Speakers.fromMask(config.channelMask(), channels);
+            case AMBISONIC -> new AudioChannelLayout.Ambisonic((int) Math.sqrt(channels) - 1);
+            case ANONYMOUS, OBJECTS -> new AudioChannelLayout.Anonymous(channels);
         };
     }
 
