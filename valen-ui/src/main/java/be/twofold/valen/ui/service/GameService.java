@@ -79,7 +79,10 @@ public final class GameService {
 
             var entry = new GameEntry(gameFactory.get().displayName(), executable);
             var oldGame = session.getGame();
+            var oldLoader = session.getLoader();
             session.setGame(new Session.LoadedGame(newGame, entry));
+
+            closeLoader(oldLoader);
             if (oldGame != null) {
                 try {
                     oldGame.game().close();
@@ -110,12 +113,30 @@ public final class GameService {
             if (game == null || game != session.getGame()) {
                 return;
             }
+            AssetLoader newLoader;
             try {
-                session.setLoader(game.game().open(name));
+                newLoader = game.game().open(name);
             } catch (IOException e) {
                 log.error("Could not load archive {}", name, e);
                 dialogs.showException("Could not load archive " + name, e);
+                return;
             }
+
+            // First change, so we can close everything
+            var oldLoader = session.getLoader();
+            session.setLoader(newLoader);
+            closeLoader(oldLoader);
         });
+    }
+
+    private void closeLoader(AssetLoader loader) {
+        if (loader == null) {
+            return;
+        }
+        try {
+            loader.close();
+        } catch (IOException e) {
+            log.warn("Could not close archive", e);
+        }
     }
 }

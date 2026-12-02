@@ -23,15 +23,25 @@ record ResourcesIndex(
     }
 
     static ResourcesIndex build(List<Path> paths, ContainerMask masks) throws IOException {
+        return build(paths, masks, Set.of());
+    }
+
+    static ResourcesIndex build(List<Path> paths, ContainerMask masks, Set<Path> opened) throws IOException {
         var sources = new HashMap<Path, BinaryReader>();
         var assets = new ArrayList<DarkAgesAsset>();
         for (var path : paths) {
             log.info("Loading Resources: {}", path);
 
-            var reader = BinaryReader.open(path);
-            sources.put(path, reader);
-
-            var resources = Resources.read(reader);
+            Resources resources;
+            if (opened.contains(path)) {
+                try (var reader = BinaryReader.open(path)) {
+                    resources = Resources.read(reader);
+                }
+            } else {
+                var reader = BinaryReader.open(path);
+                sources.put(path, reader);
+                resources = Resources.read(reader);
+            }
             var entries = resources.entries();
             var mask = masks.get(resources.hash(), entries.size());
             for (var i = 0; i < entries.size(); i++) {

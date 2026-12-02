@@ -77,7 +77,7 @@ public final class GreatCircleGame implements Game {
     }
 
     private AssetLoader openArchive(String name) throws IOException {
-        var loadedResources = ResourcesIndex.build(filterResources(spec, name), masks);
+        var loadedResources = ResourcesIndex.build(filterResources(spec, name), masks, commonResources.sources().keySet());
 
         var archive = Archive.layered(
             Archive.of(loadedResources.assets()),
@@ -88,9 +88,14 @@ public final class GreatCircleGame implements Game {
         sources.putAll(streamDbIndex.sources());
         sources.putAll(commonResources.sources());
         sources.putAll(loadedResources.sources());
+
+        var shared = new HashSet<Path>();
+        shared.addAll(streamDbIndex.sources().keySet());
+        shared.addAll(commonResources.sources().keySet());
+
         var storageManager = new GreatCircleStorageManager(
             sources,
-            streamDbIndex.sources().keySet(),
+            shared,
             streamDbIndex.index(),
             decompressors
         );
@@ -130,8 +135,16 @@ public final class GreatCircleGame implements Game {
 
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         // Unload for the next game
         DECL_READER.clearCache();
+        closeAll(commonResources.sources());
+        closeAll(streamDbIndex.sources());
+    }
+
+    private void closeAll(Map<Path, BinaryReader> sources) throws IOException {
+        for (var reader : sources.values()) {
+            reader.close();
+        }
     }
 }
