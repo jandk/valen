@@ -32,8 +32,26 @@ public enum StreamDbCompression implements ValueEnum<Integer> {
         this.value = value;
     }
 
-    public static StreamDbCompression read(BinarySource source) throws IOException {
-        return ValueEnum.fromValue(StreamDbCompression.class, source.readInt());
+    public static StreamDbCompression read(BinaryReader reader) throws IOException {
+        return ValueEnum.fromValue(StreamDbCompression.class, reader.readInt());
+    }
+
+    public boolean compressed() {
+        return switch (this) {
+            case STREAMER_COMPRESSION_KRAKEN_IMAGE,
+                 STREAMER_COMPRESSION_KRAKEN_MODEL,
+                 STREAMER_COMPRESSION_KRAKEN_TRIANGLEFAN,
+                 STREAMER_COMPRESSION_KRAKEN_DIRECT,
+                 STREAMER_COMPRESSION_KRAKEN_STAGE,
+                 STREAMER_COMPRESSION_KRAKEN_PROGRAM -> true;
+            case STREAMER_COMPRESSION_NONE_IMAGE,
+                 STREAMER_COMPRESSION_NONE_MODEL,
+                 STREAMER_COMPRESSION_NONE_TRIANGLEFAN,
+                 STREAMER_COMPRESSION_NONE_DIRECT,
+                 STREAMER_COMPRESSION_NONE_STAGE,
+                 STREAMER_COMPRESSION_RESOURCE_IMAGE -> false;
+            default -> throw new UnsupportedOperationException("Unsupported compression: " + this);
+        };
     }
 
     @Override

@@ -16,8 +16,8 @@ public enum GdexItemFlags implements ValueEnum<Integer> {
         this.value = value;
     }
 
-    public static GdexItemFlags read(BinarySource source) throws IOException {
-        return ValueEnum.fromValue(GdexItemFlags.class, (int) source.readByte());
+    public static GdexItemFlags read(BinaryReader reader) throws IOException {
+        return ValueEnum.fromValue(GdexItemFlags.class, (int) reader.readByte());
     }
 
     @Override

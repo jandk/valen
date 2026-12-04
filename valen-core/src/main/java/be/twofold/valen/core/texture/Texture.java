@@ -22,7 +22,8 @@ public record Texture(
         Check.positive(width, "width");
         Check.positive(height, "height");
         Check.positive(depthOrLayers, "depthOrLayers");
-        Check.argument(!surfaces.isEmpty(), "surfaces must not be empty");
+        Check.nonNull(surfaces, "surfaces");
+        Check.nonEmpty(surfaces, "surfaces");
         Check.nonNull(decorator, "decorator");
 
         if (kind == TextureKind.TEXTURE_1D) {
@@ -40,11 +41,9 @@ public record Texture(
                     Math.max(1, depthOrLayers >> mip));
             }
         } else {
-            int surfaceCount = surfaces.size();
-            Check.argument(surfaceCount % depthOrLayers == 0,
-                () -> String.format("surfaces.size() %s is not divisible by depthOrLayers %s", surfaceCount, depthOrLayers));
+            Check.multipleOf(surfaces.size(), depthOrLayers, "surfaces.size()");
 
-            var mipCount = surfaceCount / depthOrLayers;
+            var mipCount = surfaces.size() / depthOrLayers;
             for (int slice = 0; slice < depthOrLayers; slice++) {
                 for (int mip = 0; mip < mipCount; mip++) {
                     checkSurface(surfaces.get(slice * mipCount + mip), format,
@@ -67,6 +66,15 @@ public record Texture(
             () -> String.format("Surface height %s does not match expected %s", surface.height(), height));
         Check.argument(surface.depth() == depth,
             () -> String.format("Surface depth %s does not match expected %s", surface.depth(), depth));
+    }
+
+    public static Texture fromSurface(Surface surface) {
+        return fromSurface(surface, UnaryOperator.identity());
+    }
+
+    public static Texture fromSurface(Surface surface, UnaryOperator<ShaderNode> decorator) {
+        var kind = surface.depth() > 1 ? TextureKind.TEXTURE_3D : TextureKind.TEXTURE_2D;
+        return new Texture(surface.format(), kind, surface.width(), surface.height(), surface.depth(), List.of(surface), decorator);
     }
 
     public int mipCount() {
@@ -104,7 +112,11 @@ public record Texture(
         if (format.channelCount() == 1 && dstFormat.channelCount() >= 3) {
             current = ShaderNode.splat(current, Channel.RED, Channel.GREEN, Channel.BLUE);
         }
-        if (reconstructZ && format.channelCount() == 2 && dstFormat.channelCount() >= 3) {
+        if (reconstructZ &&
+            format.channelCount() == 2 &&
+            format != TextureFormat.L8A8_UNORM &&
+            dstFormat.channelCount() >= 3
+        ) {
             current = ShaderNode.reconstructZ(current);
         }
 
@@ -116,25 +128,11 @@ public record Texture(
     }
 
     public Texture convertSurface(int mip, int slice, TextureFormat dstFormat, boolean reconstructZ) {
-        return withSingleSurface(getSurface(mip, slice))
+        return fromSurface(getSurface(mip, slice), decorator)
             .convert(dstFormat, reconstructZ);
     }
 
     public Texture firstOnly() {
-        return withSingleSurface(surfaces.getFirst());
-    }
-
-    // Helpers
-
-    private Texture withSingleSurface(Surface surface) {
-        return new Texture(
-            format,
-            TextureKind.TEXTURE_2D,
-            surface.width(),
-            surface.height(),
-            surface.depth(),
-            List.of(surface),
-            decorator
-        );
+        return fromSurface(surfaces.getFirst(), decorator);
     }
 }

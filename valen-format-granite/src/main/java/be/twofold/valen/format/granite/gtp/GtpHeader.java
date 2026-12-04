@@ -10,10 +10,10 @@ record GtpHeader(
 ) {
     static final int BYTES = 24;
 
-    static GtpHeader read(BinarySource source) throws IOException {
-        source.expectInt(0x50415247); // magic
-        source.expectInt(4); // version
-        var md5Sum = source.readBytes(16);
+    static GtpHeader read(BinaryReader reader) throws IOException {
+        reader.expectInt(0x50415247); // magic
+        reader.expectInt(4); // version
+        var md5Sum = reader.readBytes(16);
         return new GtpHeader(md5Sum);
     }
 }

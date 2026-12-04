@@ -11,12 +11,12 @@ public record GtsParamBlock(
     int size,
     int offset
 ) {
-    public static GtsParamBlock read(BinarySource source) throws IOException {
-        var id = source.readInt();
-        var codec = Codec.fromValue(source.readInt());
-        var size = source.readInt();
-        var offset = source.readInt();
-        source.expectInt(0);
+    public static GtsParamBlock read(BinaryReader reader) throws IOException {
+        var id = reader.readInt();
+        var codec = Codec.fromValue(reader.readInt());
+        var size = reader.readInt();
+        var offset = reader.readInt();
+        reader.expectInt(0);
 
         return new GtsParamBlock(
             id,

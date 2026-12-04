@@ -1,55 +1,56 @@
 package be.twofold.valen.ui.component.main;
 
 import be.twofold.valen.core.game.*;
-import be.twofold.valen.core.util.*;
 import be.twofold.valen.ui.common.*;
 import be.twofold.valen.ui.component.*;
+import be.twofold.valen.ui.component.filelist.*;
 import be.twofold.valen.ui.component.preview.*;
 import be.twofold.valen.ui.component.settings.*;
-import jakarta.inject.*;
 import javafx.animation.*;
-import javafx.application.Platform;
 import javafx.geometry.*;
 import javafx.scene.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import org.slf4j.*;
+import wtf.reversed.toolbox.util.*;
 
 import java.util.*;
 
-@Singleton
 public final class MainViewImpl extends AbstractView<MainView.Listener> implements MainView {
-    private static final Logger log = LoggerFactory.getLogger(MainViewImpl.class);
-
     private final BorderPane view = new BorderPane();
     private final SplitPane splitPane = new SplitPane();
 
     private final ToggleButton previewButton = new ToggleButton("Preview");
     private final ToggleButton settingsButton = new ToggleButton("Settings");
 
+    private final MenuButton gameButton = new MenuButton("Load Game");
+    private final ToggleGroup gameGroup = new ToggleGroup();
+    private GameEntry currentGame;
     private final ComboBox<String> archiveChooser = new ComboBox<>();
     private final TextField searchTextField = new TextField();
 
-    private final PreviewTabPane tabPane;
-    private final SettingsPresenter settingsPresenter;
+    private PreviewView previewView;
+    private SettingsView settingsView;
 
-    private boolean suppressToggleEvents;
-
-    @Inject
-    MainViewImpl(PreviewTabPane tabPane, ViewLoader viewLoader) {
-        this.tabPane = tabPane;
-        this.settingsPresenter = viewLoader.loadPresenter(SettingsPresenter.class, "/fxml/Settings.fxml");
-
+    public MainViewImpl() {
         buildUI();
     }
 
     @Override
-    public void setFileListView(Node node) {
-        if (node == null) {
-            log.error("setFileListView called with null node");
-            return;
-        }
-        splitPane.getItems().setAll(node);
+    public void setFileListView(FileListView fileListView) {
+        Check.nonNull(fileListView, "fileListView");
+        splitPane.getItems().setAll(fileListView.getFXNode());
+    }
+
+    @Override
+    public void setPreviewView(PreviewView previewView) {
+        Check.nonNull(previewView, "previewView");
+        this.previewView = previewView;
+    }
+
+    @Override
+    public void setSettingsView(SettingsView settingsView) {
+        Check.nonNull(settingsView, "settingsView");
+        this.settingsView = settingsView;
     }
 
     @Override
@@ -58,19 +59,56 @@ public final class MainViewImpl extends AbstractView<MainView.Listener> implemen
     }
 
     @Override
-    public boolean isSidePaneVisible() {
-        return splitPane.getItems().size() == 2;
+    public void setGames(List<GameEntry> games) {
+        FX.run(() -> {
+            var items = new ArrayList<MenuItem>();
+            for (var game : games) {
+                var item = new RadioMenuItem(game.name());
+                item.setToggleGroup(gameGroup);
+                item.setUserData(game.executable());
+                item.setOnAction(_ -> {
+                    showCurrentGame();
+                    getListener().onGameSelected(game.executable());
+                });
+                items.add(item);
+            }
+            if (!items.isEmpty()) {
+                items.add(new SeparatorMenuItem());
+            }
+            var browse = new MenuItem("Browse for executable...");
+            browse.setOnAction(_ -> getListener().onLoadGameClicked());
+            items.add(browse);
+            gameButton.getItems().setAll(items);
+            showCurrentGame();
+        });
+    }
+
+    @Override
+    public void setCurrentGame(GameEntry game) {
+        FX.run(() -> {
+            currentGame = game;
+            showCurrentGame();
+        });
+    }
+
+    private void showCurrentGame() {
+        gameButton.setText(currentGame != null ? currentGame.name() : "Load Game");
+
+        var executable = currentGame != null ? currentGame.executable() : null;
+        var toggle = gameGroup.getToggles().stream()
+            .filter(t -> t.getUserData().equals(executable))
+            .findFirst()
+            .orElse(null);
+        gameGroup.selectToggle(toggle);
     }
 
     @Override
     public void setArchives(List<String> archives) {
-        archiveChooser.getItems().setAll(archives);
-        // archiveChooser.getSelectionModel().select(0);
-    }
-
-    @Override
-    public void setupPreview(Asset asset, Object assetData, Meta.Node metadata) {
-        tabPane.setData(asset.type(), assetData, metadata);
+        FX.run(() -> {
+            archiveChooser.getSelectionModel().clearSelection();
+            archiveChooser.getItems().setAll(archives);
+            // archiveChooser.getSelectionModel().select(0);
+        });
     }
 
     @Override
@@ -80,22 +118,16 @@ public final class MainViewImpl extends AbstractView<MainView.Listener> implemen
 
     @Override
     public void setExporting(boolean exporting) {
-        Platform.runLater(() -> {
-            log.info("Exporting: {} at {}", exporting, System.currentTimeMillis());
-            view.setDisable(exporting);
+        FX.run(() -> view.setDisable(exporting));
+    }
+
+    @Override
+    public void showSidePanel(SidePanel panel) {
+        FX.run(() -> {
+            previewButton.setSelected(panel == SidePanel.PREVIEW);
+            settingsButton.setSelected(panel == SidePanel.SETTINGS);
+            setSidePanelContent(panel);
         });
-    }
-
-    @Override
-    public void showPreview(boolean enabled) {
-        setSidePanelEnabled(enabled, tabPane);
-        setToggleSelected(previewButton, enabled);
-    }
-
-    @Override
-    public void showSettings(boolean enabled) {
-        setSidePanelEnabled(enabled, settingsPresenter.getView().getFXNode());
-        setToggleSelected(settingsButton, enabled);
     }
 
     private void selectArchive(String archiveName) {
@@ -105,33 +137,35 @@ public final class MainViewImpl extends AbstractView<MainView.Listener> implemen
         getListener().onArchiveSelected(archiveName);
     }
 
-    private void setSidePanelEnabled(boolean enabled, Node node) {
+    private void setSidePanelContent(SidePanel panel) {
+        var node = switch (panel) {
+            case PREVIEW -> previewView.getFXNode();
+            case SETTINGS -> settingsView.getFXNode();
+            case NONE -> null;
+        };
+
+        var items = splitPane.getItems();
         if (node == null) {
-            log.error("setSidePanelEnabled called with null node");
-            return;
-        }
-        if (enabled) {
-            if (isSidePaneVisible()) {
-                return;
+            if (items.size() == 2) {
+                items.remove(1);
+                splitPane.setDividerPositions();
             }
-            splitPane.getItems().add(node);
-            splitPane.setDividerPositions(0.60);
+        } else if (items.size() == 2) {
+            items.set(1, node);
         } else {
-            if (!isSidePaneVisible()) {
-                return;
-            }
-            splitPane.getItems().remove(1);
-            splitPane.setDividerPositions();
+            items.add(node);
+            splitPane.setDividerPositions(0.60);
         }
     }
 
-    private void setToggleSelected(ToggleButton button, boolean selected) {
-        suppressToggleEvents = true;
-        try {
-            button.setSelected(selected);
-        } finally {
-            suppressToggleEvents = false;
+    private SidePanel selectedPanel() {
+        if (previewButton.isSelected()) {
+            return SidePanel.PREVIEW;
         }
+        if (settingsButton.isSelected()) {
+            return SidePanel.SETTINGS;
+        }
+        return SidePanel.NONE;
     }
 
     // region UI
@@ -179,9 +213,6 @@ public final class MainViewImpl extends AbstractView<MainView.Listener> implemen
     }
 
     private Control buildToolBar() {
-        var loadGame = new Button("Load Game");
-        loadGame.setOnAction(_ -> getListener().onLoadGameClicked());
-
         archiveChooser.setPromptText("Select archive to load");
         archiveChooser.getSelectionModel().selectedItemProperty().addListener((_, _, newValue) -> selectArchive(newValue));
 
@@ -194,34 +225,18 @@ public final class MainViewImpl extends AbstractView<MainView.Listener> implemen
         var sidePane = new ToggleGroup();
 
         previewButton.setToggleGroup(sidePane);
-        previewButton.selectedProperty().addListener((_, _, newValue) -> showPreview(newValue));
+        previewButton.setOnAction(_ -> getListener().onSidePanelToggled(selectedPanel()));
 
         settingsButton.setToggleGroup(sidePane);
-        settingsButton.selectedProperty().addListener((_, _, newValue) -> showSettings(newValue));
+        settingsButton.setOnAction(_ -> getListener().onSidePanelToggled(selectedPanel()));
 
         return new ToolBar(
-            loadGame, archiveChooser,
+            gameButton, archiveChooser,
             pane,
             exportButton,
             new Separator(),
             previewButton, settingsButton
         );
-    }
-
-    private void showPreview(Boolean newValue) {
-        if (suppressToggleEvents) {
-            return;
-        }
-        setSidePanelEnabled(newValue, tabPane);
-        getListener().onPreviewVisibilityChanged(newValue);
-    }
-
-    private void showSettings(Boolean newValue) {
-        if (suppressToggleEvents) {
-            return;
-        }
-        setSidePanelEnabled(newValue, settingsPresenter.getView().getFXNode());
-        getListener().onSettingsVisibilityChanged(newValue);
     }
 
     // endregion

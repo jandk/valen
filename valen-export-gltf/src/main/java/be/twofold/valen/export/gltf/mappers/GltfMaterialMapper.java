@@ -38,6 +38,9 @@ public final class GltfMaterialMapper {
         var builder = ImmutableMaterial.builder().name(material.name());
         var pbrBuilder = ImmutableMaterialPbrMetallicRoughness.builder();
         for (var property : material.properties()) {
+            if (property.reference() == null && (property.type() == MaterialPropertyType.Normal || property.type() == MaterialPropertyType.Unknown)) {
+                continue;
+            }
             switch (property.type()) {
                 case Albedo -> mapProperty(property, pbrBuilder::baseColorTexture,
                     v -> pbrBuilder.baseColorFactor(GltfUtils.mapVector4(v)));
@@ -57,9 +60,11 @@ public final class GltfMaterialMapper {
         }
 
         // TODO: Check this code
-        if (groups.containsKey(MaterialPropertyType.Smoothness)) {
-            var property = groups.get(MaterialPropertyType.Smoothness).getFirst();
-            var reference = property.reference();
+        var smoothness = groups.getOrDefault(MaterialPropertyType.Smoothness, List.of()).stream()
+            .filter(property -> property.reference() != null)
+            .findFirst();
+        if (smoothness.isPresent()) {
+            var reference = smoothness.get().reference();
             var metalRoughnessTexture = mapSmoothness(reference.supplier().get());
             var roughnessReference = new TextureReference(reference.name(), reference.filename() + ".mr", () -> metalRoughnessTexture);
 
@@ -81,11 +86,12 @@ public final class GltfMaterialMapper {
         MaterialProperty property,
         ImmutableMaterial.Builder builder
     ) throws IOException {
-        var emissiveFactor = new Vector4(property.factor().xyz(), 1.0f);
+        var factor = property.factor() != null ? property.factor() : Vector4.ONE;
+        var emissiveFactor = new Vector4(factor.xyz(), 1.0f);
         mapProperty(property.withFactor(emissiveFactor), builder::emissiveTexture,
             v -> builder.emissiveFactor(GltfUtils.mapVector3(v.xyz())));
 
-        var emissiveScale = property.factor().w();
+        var emissiveScale = factor.w();
         if (emissiveScale != 1.0f) {
             var emissiveStrengthSchema = ImmutableKHRMaterialsEmissiveStrength.builder()
                 .emissiveStrength(emissiveScale)
@@ -144,13 +150,14 @@ public final class GltfMaterialMapper {
     private Texture mapSmoothness(Texture texture) {
         var smoothness = ShaderNode.source();
         var decorated = texture.decorator().apply(smoothness);
-        var inverted = ShaderNode.scaleAndBias(decorated, -1.0f, 1.0f);
+        var inverted = ShaderNode.invert(decorated, Channel.RED);
         var metalRough = ShaderNode.merge(builder -> builder.channel(Channel.RED, inverted, Channel.GREEN));
 
-        return Shader
+        var surface = Shader
             .of(metalRough, TextureFormat.R8G8B8_UNORM)
-            .execute(smoothness.bind(texture.surfaces().getFirst()))
-            .toTexture();
+            .execute(smoothness.bind(texture.surfaces().getFirst()));
+
+        return Texture.fromSurface(surface);
     }
 
     private TextureInfoSchema textureSchema(TextureID textureID) {

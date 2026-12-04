@@ -14,13 +14,13 @@ public record GtsThumbnail(
     short width,
     short height
 ) {
-    public static GtsThumbnail read(BinarySource source) throws IOException {
-        var guid = DotNetUtils.guidBytesToUUID(source.readBytes(16));
-        var offset = source.readLongAsInt();
-        var rawSize = source.readInt();
-        var codedSize = source.readInt();
-        var width = source.readShort();
-        var height = source.readShort();
+    public static GtsThumbnail read(BinaryReader reader) throws IOException {
+        var guid = DotNetUtils.guidBytesToUUID(reader.readBytes(16));
+        var offset = reader.readLongAsInt();
+        var rawSize = reader.readInt();
+        var codedSize = reader.readInt();
+        var width = reader.readShort();
+        var height = reader.readShort();
 
         return new GtsThumbnail(
             guid,

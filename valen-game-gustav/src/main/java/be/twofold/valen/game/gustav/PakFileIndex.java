@@ -15,7 +15,7 @@ import java.util.function.*;
 import java.util.stream.*;
 
 record PakFileIndex(
-    Map<Path, BinarySource> sources,
+    Map<Path, BinaryReader> sources,
     Map<GustavAssetID, GustavAsset> index
 ) {
     private static final Logger log = LoggerFactory.getLogger(PakFileIndex.class);
@@ -26,20 +26,20 @@ record PakFileIndex(
     }
 
     static PakFileIndex build(Path path) throws IOException {
-        var sources = new HashMap<Path, BinarySource>();
+        var sources = new HashMap<Path, BinaryReader>();
 
         log.info("Loading PakFile: {}", path);
 
         var paths = new ArrayList<Path>();
-        var source = BinarySource.open(path);
+        var reader = BinaryReader.open(path);
 
         paths.add(path);
-        sources.put(path, source);
+        sources.put(path, reader);
 
-        var pak = Pak.read(source);
+        var pak = Pak.read(reader);
         List<GustavAsset> assets;
         if (pak.header().flags().contains(PakFlag.Solid)) {
-            assets = mapSolid(source, pak);
+            assets = mapSolid(reader, pak);
         } else {
             assets = mapNormal(pak, paths, sources);
         }
@@ -51,14 +51,14 @@ record PakFileIndex(
 
     // region Normal
 
-    private static List<GustavAsset> mapNormal(Pak pak, List<Path> paths, Map<Path, BinarySource> sources) throws IOException {
+    private static List<GustavAsset> mapNormal(Pak pak, List<Path> paths, Map<Path, BinaryReader> sources) throws IOException {
         if (pak.header().numParts() > 1) {
             var path = paths.getFirst();
             var basename = Filenames.getBaseName(path.getFileName().toString());
             for (var i = 1; i < pak.header().numParts(); i++) {
                 var resolved = path.getParent().resolve(basename + "_" + i + ".pak");
                 paths.add(resolved);
-                sources.put(resolved, BinarySource.open(resolved));
+                sources.put(resolved, BinaryReader.open(resolved));
             }
         }
 
@@ -94,7 +94,7 @@ record PakFileIndex(
 
     // region Solid
 
-    private static List<GustavAsset> mapSolid(BinarySource source, Pak pak) throws IOException {
+    private static List<GustavAsset> mapSolid(BinaryReader reader, Pak pak) throws IOException {
         var sortedEntries = pak.entries().stream()
             .sorted(Comparator.comparing(PakEntry::offset))
             .toList();
@@ -106,13 +106,13 @@ record PakFileIndex(
             position += entry.size();
         }
 
-        var data = decompressSolid(source, pak.entries());
+        var data = decompressSolid(reader, pak.entries());
         return pak.entries().stream()
             .map(e -> mapEntrySolid(e, data, offsets.get(e.name())))
             .toList();
     }
 
-    private static Bytes decompressSolid(BinarySource source, List<PakEntry> entries) throws IOException {
+    private static Bytes decompressSolid(BinaryReader reader, List<PakEntry> entries) throws IOException {
         long totalSize = 0;
         var lastOffset = Long.MIN_VALUE;
         for (var entry : entries) {
@@ -120,7 +120,7 @@ record PakFileIndex(
             lastOffset = Math.max(lastOffset, entry.offset() + entry.compressedSize());
         }
 
-        var compressed = source
+        var compressed = reader
             .position(40) // TODO: Not hardcode
             .readBytes(Math.toIntExact(lastOffset - 40));
 

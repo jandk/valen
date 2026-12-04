@@ -1,11 +1,12 @@
 package be.twofold.valen.export.gltf.mappers;
 
+import be.twofold.valen.core.export.*;
 import be.twofold.valen.core.material.*;
 import be.twofold.valen.core.texture.*;
-import be.twofold.valen.export.png.*;
 import be.twofold.valen.format.gltf.*;
 import be.twofold.valen.format.gltf.model.image.*;
 import be.twofold.valen.format.gltf.model.texture.*;
+import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
 import java.nio.*;
@@ -13,9 +14,8 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class GltfTextureMapper {
-    private final PngExporter pngExporter = new PngExporter();
+    private final Exporter<Texture> pngExporter = Exporters.forTypeAndId(Texture.class, "texture.png");
     private final Map<String, TextureID> textures = new ConcurrentHashMap<>();
-
     private final GltfContext context;
 
     public GltfTextureMapper(GltfContext context) {
@@ -48,9 +48,10 @@ public final class GltfTextureMapper {
     }
 
     private ByteBuffer textureToPng(Texture texture) throws IOException {
-        try (var out = new ByteArrayOutputStream()) {
-            pngExporter.export(texture, out);
-            return ByteBuffer.wrap(out.toByteArray());
+        try (var writer = new BytesBinaryWriter()) {
+            pngExporter.export(texture, writer);
+            // TODO: Fix duplicate copy, but GLTF needs work first
+            return ByteBuffer.wrap(writer.toBytes().toArray());
         }
     }
 }

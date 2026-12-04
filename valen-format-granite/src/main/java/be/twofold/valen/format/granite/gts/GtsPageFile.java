@@ -13,12 +13,12 @@ public record GtsPageFile(
     int type,
     int size
 ) {
-    public static GtsPageFile read(BinarySource source, int version) throws IOException {
-        var filename = source.readString(0x200, StandardCharsets.UTF_16LE).trim();
-        var pageCount = source.readInt();
-        var checksum = source.readBytes(16);
-        var type = source.readInt();
-        int size = version > 5 ? source.readLongAsInt() : 0;
+    public static GtsPageFile read(BinaryReader reader, int version) throws IOException {
+        var filename = reader.readString(0x200, StandardCharsets.UTF_16LE).trim();
+        var pageCount = reader.readInt();
+        var checksum = reader.readBytes(16);
+        var type = reader.readInt();
+        int size = version > 5 ? reader.readLongAsInt() : 0;
 
         return new GtsPageFile(
             filename,

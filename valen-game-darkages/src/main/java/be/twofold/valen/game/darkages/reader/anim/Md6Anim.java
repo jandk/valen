@@ -1,5 +1,7 @@
 package be.twofold.valen.game.darkages.reader.anim;
 
+import be.twofold.valen.game.idtech.game.*;
+import be.twofold.valen.game.idtech.md6anim.*;
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.math.*;
@@ -18,24 +20,24 @@ public record Md6Anim(
     Ints frameSetOffsetTable,
     Md6AnimStreamInfo streamInfo
 ) {
-    public static Md6Anim read(BinarySource source) throws IOException {
-        var header = Md6AnimHeader.read(source);
-        var start = source.position();
-        var animData = Md6AnimData.read(source);
-        var animMap = Md6AnimMap.read(source);
+    public static Md6Anim read(BinaryReader reader) throws IOException {
+        var header = Md6AnimHeader.read(reader);
+        var start = reader.position();
+        var animData = Md6AnimData.read(reader);
+        var animMap = readAnimMaps(reader);
 
-        var constR = source.position(start + animData.constROffset()).readObjects(animMap.constR().length, Md6Anim::decodeQuat);
-        var constS = source.position(start + animData.constSOffset()).readObjects(animMap.constS().length, Vector3::read);
-        var constT = source.position(start + animData.constTOffset()).readObjects(animMap.constT().length, Vector3::read);
+        var constR = reader.position(start + animData.constROffset()).readObjects(animMap.constR().length(), Md6AnimDecoder::decodeQuat);
+        var constS = reader.position(start + animData.constSOffset()).readObjects(animMap.constS().length(), Vector3::read);
+        var constT = reader.position(start + animData.constTOffset()).readObjects(animMap.constT().length(), Vector3::read);
 
         // TODO: Figure out what index 1 does
-        var frameSetTable0 = source.position(start + animData.frameSetTblOffset().get(0)).readBytes(animData.numFrames());
-        // var frameSetTable1 = source.position(start + animData.frameSetTblOffset()[1]).readBytes(animData.numFrames());
-        var frameSetOffsetTable = source.position(start + animData.frameSetOffsetTblOffset()).readInts(animData.numFrameSets() + 1);
+        var frameSetTable0 = reader.position(start + animData.frameSetTblOffset().get(0)).readBytes(animData.numFrames());
+        // var frameSetTable1 = reader.position(start + animData.frameSetTblOffset()[1]).readBytes(animData.numFrames());
+        var frameSetOffsetTable = reader.position(start + animData.frameSetOffsetTblOffset()).readInts(animData.numFrameSets() + 1);
 
-        var streamInfo = source.position(start + header.size()).readObject(Md6AnimStreamInfo::read);
-        source.expectEnd(); // doesn't mean much here, but still
-        source.position(start); // Move here for frameSet reading
+        var streamInfo = reader.position(start + header.size()).readObject(Md6AnimStreamInfo::read);
+        reader.expectEnd(); // doesn't mean much here, but still
+        reader.position(start); // Move here for frameSet reading
 
         return new Md6Anim(
             header,
@@ -50,26 +52,10 @@ public record Md6Anim(
         );
     }
 
-    static Quaternion decodeQuat(BinarySource source) throws IOException {
-        var x = source.readShort();
-        var y = source.readShort();
-        var z = source.readShort();
-
-        var xBit = (x >>> 15) & 1;
-        var yBit = (y >>> 15) & 1;
-        var index = (yBit << 1 | xBit);
-
-        var a = Math.fma(x & 0x7FFF, FloatMath.SQRT_2 / 0x8000, -FloatMath.SQRT1_2);
-        var b = Math.fma(y & 0x7FFF, FloatMath.SQRT_2 / 0x8000, -FloatMath.SQRT1_2);
-        var c = Math.fma(z & 0x7FFF, FloatMath.SQRT_2 / 0x8000, -FloatMath.SQRT1_2);
-        var d = FloatMath.sqrt(1 - a * a - b * b - c * c);
-
-        return switch (index) {
-            case 0 -> new Quaternion(a, b, c, d);
-            case 1 -> new Quaternion(b, c, d, a);
-            case 2 -> new Quaternion(c, d, a, b);
-            case 3 -> new Quaternion(d, a, b, c);
-            default -> throw new UnsupportedOperationException();
-        };
+    private static Md6AnimMap readAnimMaps(BinaryReader reader) throws IOException {
+        var start = Math.toIntExact(reader.position());
+        reader.expectByte((byte) 0); // Empty animMaps_t, there's only one map
+        var offsets = Md6AnimMapOffsets.read(reader);
+        return Md6AnimMap.read(reader, start, offsets, IdTechGame.DARK_AGES);
     }
 }

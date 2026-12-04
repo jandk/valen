@@ -20,16 +20,16 @@ public final class DdsImporter implements AssetReader.Binary<Texture, Asset> {
 
     @Override
     public boolean canRead(Asset asset) {
-        return asset.id().extension().equalsIgnoreCase("dds");
+        return asset.id().path().extension().equalsIgnoreCase("dds");
     }
 
     @Override
-    public Texture read(BinarySource source, Asset asset, LoadingContext context) throws IOException {
-        var headerBuffer = source
+    public Texture read(BinaryReader reader, Asset asset, LoadingContext context) throws IOException {
+        var headerBuffer = reader
             .readBytes(4 + DdsHeader.SIZE + DdsHeaderDxt10.SIZE)
             .asBuffer().order(ByteOrder.LITTLE_ENDIAN);
         var header = DdsHeader.fromBuffer(headerBuffer);
-        source.position(4 + DdsHeader.SIZE + (header.header10().isPresent() ? DdsHeaderDxt10.SIZE : 0));
+        reader.position(4 + DdsHeader.SIZE + (header.header10().isPresent() ? DdsHeaderDxt10.SIZE : 0));
 
         if (!header.pixelFormat().flags().contains(DdsPixelFormatFlags.DDPF_FOURCC)) {
             throw new DdsException("Only supports DDPF_FOURCC");
@@ -63,7 +63,7 @@ public final class DdsImporter implements AssetReader.Binary<Texture, Asset> {
             var h = height;
             var d = depthOrLayers;
             for (int mip = 0; mip < mipCount; mip++) {
-                surfaces.add(new Surface(format, w, h, d, source.readBytes(format.surfaceSize(w, h, d))));
+                surfaces.add(new Surface(format, w, h, d, reader.readBytes(format.surfaceSize(w, h, d))));
                 w = Math.max(1, w / 2);
                 h = Math.max(1, h / 2);
                 d = Math.max(1, d / 2);
@@ -73,7 +73,7 @@ public final class DdsImporter implements AssetReader.Binary<Texture, Asset> {
                 var w = width;
                 var h = height;
                 for (int mip = 0; mip < mipCount; mip++) {
-                    surfaces.add(new Surface(format, w, h, 1, source.readBytes(format.surfaceSize(w, h, 1))));
+                    surfaces.add(new Surface(format, w, h, 1, reader.readBytes(format.surfaceSize(w, h, 1))));
                     w = Math.max(1, w / 2);
                     h = Math.max(1, h / 2);
                 }

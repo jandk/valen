@@ -1,7 +1,9 @@
 package be.twofold.valen.export.dds;
 
+import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
+import java.io.*;
 import java.nio.*;
 import java.util.*;
 
@@ -45,17 +47,14 @@ record DdsPixelFormat(
         );
     }
 
-    public ByteBuffer toBuffer() {
-        return ByteBuffer.allocate(SIZE)
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .putInt(SIZE)
-            .putInt(FlagEnum.toValue(flags))
-            .putInt(fourCC.getValue())
-            .putInt(rgbBitCount)
-            .putInt(rBitMask)
-            .putInt(gBitMask)
-            .putInt(bBitMask)
-            .putInt(aBitMask)
-            .flip();
+    public void writeTo(BinaryWriter writer) throws IOException {
+        writer.writeInt(SIZE);
+        writer.writeInt(FlagEnum.toValue(flags));
+        writer.writeInt(fourCC.getValue());
+        writer.writeInt(rgbBitCount);
+        writer.writeInt(rBitMask);
+        writer.writeInt(gBitMask);
+        writer.writeInt(bBitMask);
+        writer.writeInt(aBitMask);
     }
 }

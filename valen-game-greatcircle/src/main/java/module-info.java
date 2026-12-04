@@ -4,15 +4,10 @@ module valen.game.greatcircle {
     requires org.slf4j;
     requires valen.core;
     requires valen.game.idtech;
-
-    requires static java.sql;
-    requires jdk.management.jfr; // For import only
+    requires valen.middleware.wwise;
 
     provides be.twofold.valen.core.game.GameFactory
         with be.twofold.valen.game.greatcircle.GreatCircleGameFactory;
-
-    opens be.twofold.valen.game.greatcircle;
-    opens be.twofold.valen.game.greatcircle.resource;
 
     opens be.twofold.valen.game.greatcircle.reader.packagemapspec to com.google.gson;
 }

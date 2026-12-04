@@ -1,7 +1,9 @@
 package be.twofold.valen.export.dds;
 
+import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
+import java.io.*;
 import java.nio.*;
 import java.util.*;
 
@@ -61,29 +63,24 @@ public record DdsHeader(
         );
     }
 
-    public ByteBuffer toBuffer() {
-        var dxt10Buffer = header10
-            .map(DdsHeaderDxt10::toBuffer)
-            .orElseGet(() -> ByteBuffer.allocate(0));
-
-        return ByteBuffer.allocate(4 + SIZE + dxt10Buffer.capacity())
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .putInt(MAGIC) // "DDS "
-            .putInt(SIZE) // size
-            .putInt(FlagEnum.toValue(flags))
-            .putInt(height)
-            .putInt(width)
-            .putInt(pitchOrLinearSize)
-            .putInt(depth)
-            .putInt(mipMapCount)
-            .position(0x4c) // skip 11 ints
-            .put(pixelFormat.toBuffer())
-            .putInt(FlagEnum.toValue(caps1))
-            .putInt(FlagEnum.toValue(caps2))
-            .putInt(0) // caps3
-            .putInt(0) // caps4
-            .putInt(0) // reserved
-            .put(dxt10Buffer)
-            .flip();
+    public void writeTo(BinaryWriter writer) throws IOException {
+        writer.writeInt(MAGIC); // "DDS "
+        writer.writeInt(SIZE); // size
+        writer.writeInt(FlagEnum.toValue(flags));
+        writer.writeInt(height);
+        writer.writeInt(width);
+        writer.writeInt(pitchOrLinearSize);
+        writer.writeInt(depth);
+        writer.writeInt(mipMapCount);
+        writer.writeZeros(11 * Integer.BYTES); // reserved
+        pixelFormat.writeTo(writer);
+        writer.writeInt(FlagEnum.toValue(caps1));
+        writer.writeInt(FlagEnum.toValue(caps2));
+        writer.writeInt(0); // caps3
+        writer.writeInt(0); // caps4
+        writer.writeInt(0); // reserved
+        if (header10.isPresent()) {
+            header10.get().writeTo(writer);
+        }
     }
 }

@@ -43,8 +43,8 @@ public enum GdexItemTag implements ValueEnum<Integer> {
         this.value = value;
     }
 
-    public static GdexItemTag read(BinarySource source) throws IOException {
-        return ValueEnum.fromValue(GdexItemTag.class, source.readInt());
+    public static GdexItemTag read(BinaryReader reader) throws IOException {
+        return ValueEnum.fromValue(GdexItemTag.class, reader.readInt());
     }
 
     @Override

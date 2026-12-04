@@ -1,13 +1,10 @@
 package be.twofold.valen.ui.component.rawview;
 
-import wtf.reversed.toolbox.collect.*;
+import be.twofold.valen.ui.common.*;
 
-// TODO: Turn this into a single union type
-public interface RawView {
+public interface RawView extends View<View.Listener> {
 
-    void setBinary(Bytes bytes);
-
-    void setText(String text);
+    void setContent(RawPayload payload);
 
     void clear();
 

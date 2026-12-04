@@ -10,25 +10,29 @@ import static org.assertj.core.api.Assertions.*;
 public abstract class TestUtils {
 
     public static void testReader(AssetReader.Binary<?, GreatCircleAsset> reader) throws IOException {
-        GreatCircleGame game = new GreatCircleGameFactory().load(Path.of(Constants.ExecutablePath));
-
-        for (String archiveName : game.archiveNames()) {
-            var loader = game.open(archiveName);
-            readAllInMap(loader, reader);
+        try (var game = new GreatCircleGameFactory().load(Path.of(Constants.ExecutablePath))) {
+            for (var archiveName : game.archiveNames()) {
+                try (var loader = game.open(archiveName)) {
+                    readAllInMap(loader, reader);
+                }
+            }
         }
     }
 
     private static void readAllInMap(AssetLoader loader, AssetReader.Binary<?, GreatCircleAsset> reader) {
-        var entries = loader.archive().all()
-            .filter(asset -> asset.location().size() != 0 && reader.canRead((GreatCircleAsset) asset))
+        var entries = loader.all()
+            .filter(asset -> asset instanceof GreatCircleAsset greatCircleAsset
+                && asset.location().size() != 0
+                && reader.canRead(greatCircleAsset))
+            .map(GreatCircleAsset.class::cast)
             .sorted()
             .toList();
 
         System.out.println("Trying to read " + entries.size() + " entries");
 
-        for (Asset asset : entries) {
+        for (var asset : entries) {
             try {
-                reader.read((GreatCircleAsset) asset, loader);
+                reader.read(asset, loader);
             } catch (FileNotFoundException e) {
                 System.err.println(e.getMessage());
             } catch (IOException e) {

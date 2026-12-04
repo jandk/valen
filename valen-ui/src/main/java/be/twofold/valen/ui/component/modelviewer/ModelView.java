@@ -1,17 +1,7 @@
 package be.twofold.valen.ui.component.modelviewer;
 
-import be.twofold.valen.core.geometry.*;
-import javafx.scene.paint.*;
-import javafx.scene.shape.*;
+import be.twofold.valen.ui.common.*;
 
-import java.util.*;
-
-public interface ModelView {
-    void setMeshes(List<MeshMaterial> meshesAndMaterials, Axis upAxis);
-
-    record MeshMaterial(
-        TriangleMesh mesh,
-        Optional<Material> material
-    ) {
-    }
+public interface ModelView extends View<View.Listener> {
+    void setMeshes(ModelPayload payload);
 }

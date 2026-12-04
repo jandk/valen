@@ -4,7 +4,6 @@ module valen.game.gustav {
     requires valen.export.dds;
     requires valen.format.granite;
     requires wtf.reversed.toolbox;
-    requires org.jetbrains.annotations;
 
     exports be.twofold.valen.game.gustav.reader.pak to valen.core;
 

@@ -2,11 +2,15 @@ package be.twofold.valen.export.png;
 
 import be.twofold.valen.core.export.*;
 import be.twofold.valen.core.texture.*;
+import be.twofold.valen.core.util.*;
 import be.twofold.valen.format.png.*;
+import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
 
 public final class PngExporter extends TextureExporter {
+    private PngCompression compression = PngCompression.FASTEST;
+
     public PngExporter() {
         super(false);
     }
@@ -32,28 +36,43 @@ public final class PngExporter extends TextureExporter {
     }
 
     @Override
+    public void setProperty(String key, Object value) {
+        if (key.equals("texture.png.compression")) {
+            try {
+                this.compression = PngCompression.valueOf((String) value);
+            } catch (Exception e) {
+                // do nothing
+            }
+        }
+        super.setProperty(key, value);
+    }
+
+    @Override
     protected TextureFormat chooseFormat(TextureFormat format) {
         return switch (format) {
             case R8_UNORM,
                  BC4_UNORM,
                  BC4_SNORM -> TextureFormat.R8_UNORM;
             case R8_SRGB -> TextureFormat.R8_SRGB;
+            case L8A8_UNORM -> TextureFormat.L8A8_UNORM;
             case R8G8_UNORM,
                  R8G8B8_UNORM,
                  B8G8R8_UNORM,
+                 BC1_UNORM,
                  BC5_UNORM,
                  BC5_SNORM -> TextureFormat.R8G8B8_UNORM;
             case R8G8B8_SRGB,
-                 B8G8R8_SRGB -> TextureFormat.R8G8B8_SRGB;
+                 B8G8R8_SRGB,
+                 BC1_SRGB -> TextureFormat.R8G8B8_SRGB;
             case R8G8B8A8_UNORM,
                  B8G8R8A8_UNORM,
-                 BC1_UNORM,
+                 BC1A_UNORM,
                  BC2_UNORM,
                  BC3_UNORM,
                  BC7_UNORM -> TextureFormat.R8G8B8A8_UNORM;
             case R8G8B8A8_SRGB,
                  B8G8R8A8_SRGB,
-                 BC1_SRGB,
+                 BC1A_SRGB,
                  BC2_SRGB,
                  BC3_SRGB,
                  BC7_SRGB -> TextureFormat.R8G8B8A8_SRGB;
@@ -73,7 +92,7 @@ public final class PngExporter extends TextureExporter {
     }
 
     @Override
-    protected void doExport(Texture texture, OutputStream out) throws IOException {
+    protected void doExport(Texture texture, BinaryWriter writer) throws IOException {
         var format = mapPngFormat(texture);
 
         var data = texture.surfaces().getFirst().data().toArray();
@@ -85,8 +104,10 @@ public final class PngExporter extends TextureExporter {
             }
         }
 
-        // TODO: How to handle closing the output stream?
-        new PngOutputStream(out, format).writeImage(data);
+        format = PngOptimizer.optimize(data, format);
+        try (var out = new PngOutputStream(writer.asOutputStream(), format, compression, Valen.software())) {
+            out.writeImage(data);
+        }
     }
 
     private PngFormat mapPngFormat(Texture texture) {
@@ -96,6 +117,7 @@ public final class PngExporter extends TextureExporter {
         return switch (texture.format()) {
             case R8_UNORM, R8_SRGB -> new PngFormat(w, h, PngColorType.Gray, 8, linear);
             case R8G8B8_UNORM, R8G8B8_SRGB -> new PngFormat(w, h, PngColorType.Rgb, 8, linear);
+            case L8A8_UNORM -> new PngFormat(w, h, PngColorType.GrayAlpha, 8, linear);
             case R8G8B8A8_UNORM, R8G8B8A8_SRGB -> new PngFormat(w, h, PngColorType.RgbAlpha, 8, linear);
             case R16_UNORM -> new PngFormat(w, h, PngColorType.Gray, 16, linear);
             case R16G16B16A16_UNORM -> new PngFormat(w, h, PngColorType.RgbAlpha, 16, linear);

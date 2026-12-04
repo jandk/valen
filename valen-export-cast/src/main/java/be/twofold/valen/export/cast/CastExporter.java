@@ -2,6 +2,8 @@ package be.twofold.valen.export.cast;
 
 import be.twofold.tinycast.*;
 import be.twofold.valen.core.export.*;
+import be.twofold.valen.core.util.*;
+import wtf.reversed.toolbox.io.BinaryWriter;
 
 import java.io.*;
 import java.nio.file.*;
@@ -9,7 +11,7 @@ import java.nio.file.*;
 public abstract class CastExporter<T> implements Exporter<T> {
     @Override
     public String getName() {
-        return "Cast";
+        return "Cast (by DTZxPorter)";
     }
 
     @Override
@@ -18,9 +20,9 @@ public abstract class CastExporter<T> implements Exporter<T> {
     }
 
     @Override
-    public void export(T value, OutputStream out) {
+    public void export(T value, BinaryWriter writer) {
         // TODO: Eehm, Liskov fail for now
-        throw new UnsupportedOperationException("GLTF can't export to a stream");
+        throw new UnsupportedOperationException("Cast can't export to a stream");
     }
 
     @Override
@@ -33,8 +35,7 @@ public abstract class CastExporter<T> implements Exporter<T> {
         var cast = Cast.create(0x5A4C524E454C4156L);
         var root = cast.createRoot();
         root.createMetadata()
-            .setAuthor("JanDK")
-            .setSoftware("Valen");
+            .setSoftware(Valen.software());
 
         doExport(value, root, path, imagePath);
 

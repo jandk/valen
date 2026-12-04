@@ -1,37 +1,41 @@
 package be.twofold.valen.ui.component.main;
 
 import be.twofold.valen.core.game.*;
-import be.twofold.valen.core.util.*;
 import be.twofold.valen.ui.common.*;
-import javafx.scene.*;
+import be.twofold.valen.ui.component.filelist.*;
+import be.twofold.valen.ui.component.preview.*;
+import be.twofold.valen.ui.component.settings.*;
 
+import java.nio.file.*;
 import java.util.*;
 
 public interface MainView extends View<MainView.Listener> {
 
-    boolean isSidePaneVisible();
+    void setGames(List<GameEntry> games);
+
+    void setCurrentGame(GameEntry game);
 
     void setArchives(List<String> archives);
-
-    void setupPreview(Asset asset, Object assetData, Meta.Node metadata);
 
     void focusOnSearch();
 
     void setExporting(boolean exporting);
 
-    void showPreview(boolean enabled);
+    void showSidePanel(SidePanel panel);
 
-    void showSettings(boolean enabled);
+    void setFileListView(FileListView fileListView);
 
-    void setFileListView(Node node);
+    void setPreviewView(PreviewView previewView);
+
+    void setSettingsView(SettingsView settingsView);
 
     interface Listener extends View.Listener {
 
+        void onGameSelected(Path executable);
+
         void onArchiveSelected(String name);
 
-        void onPreviewVisibilityChanged(boolean visible);
-
-        void onSettingsVisibilityChanged(boolean visible);
+        void onSidePanelToggled(SidePanel panel);
 
         void onLoadGameClicked();
 

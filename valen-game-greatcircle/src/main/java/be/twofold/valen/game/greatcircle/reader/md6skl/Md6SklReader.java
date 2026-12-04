@@ -2,36 +2,51 @@ package be.twofold.valen.game.greatcircle.reader.md6skl;
 
 import be.twofold.valen.core.game.*;
 import be.twofold.valen.core.geometry.*;
+import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.greatcircle.*;
-import be.twofold.valen.game.greatcircle.resource.*;
+import be.twofold.valen.game.idtech.game.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
+import java.lang.invoke.*;
+import java.util.*;
 import java.util.stream.*;
 
 public final class Md6SklReader implements AssetReader.Binary<Skeleton, GreatCircleAsset> {
     @Override
     public boolean canRead(GreatCircleAsset asset) {
-        return asset.id().type() == ResourceType.skeleton;
+        return asset.id().type() == ResourceType.of("skeleton");
     }
 
     @Override
-    public Skeleton read(BinarySource source, GreatCircleAsset asset, LoadingContext context) throws IOException {
+    public Skeleton read(BinaryReader reader, GreatCircleAsset asset, LoadingContext context) throws IOException {
         Md6Skl md6Skl1 = null;
-        int skeleton1Length = source.readInt();
+        int skeleton1Length = reader.readInt();
         if (skeleton1Length != 0) {
-            md6Skl1 = Md6Skl.read(source);
+            md6Skl1 = Md6Skl.read(reader);
         }
 
         Md6Skl md6Skl2 = null;
-        int skeleton2Length = source.readInt();
+        int skeleton2Length = reader.readInt();
         if (skeleton2Length != 0) {
-            md6Skl2 = Md6Skl.read(source);
+            md6Skl2 = Md6Skl.read(reader);
         }
         if (md6Skl1 == null) {
             throw new IOException("No skeleton found");
         }
         return map(md6Skl1);
+    }
+
+    @Override
+    public Optional<Meta.Node> readMetadata(GreatCircleAsset asset, LoadingContext context) throws IOException {
+        try (var reader = BinaryReader.wrap(context.open(asset.location()))) {
+            int skeleton1Length = reader.readInt();
+            if (skeleton1Length == 0) {
+                throw new IOException("No skeleton found");
+            }
+            var md6Skl = Md6Skl.read(reader);
+            return Optional.of(Meta.build(MethodHandles.lookup(), md6Skl));
+        }
     }
 
     public Skeleton map(Md6Skl md6Skl) {

@@ -8,6 +8,16 @@ import java.util.*;
 
 public final class GustavGameFactory implements GameFactory<GustavGame> {
     @Override
+    public String displayName() {
+        return "Baldur's Gate 3";
+    }
+
+    @Override
+    public int steamAppId() {
+        return 1086940;
+    }
+
+    @Override
     public Set<String> executableNames() {
         return Set.of("bg3.exe");
     }

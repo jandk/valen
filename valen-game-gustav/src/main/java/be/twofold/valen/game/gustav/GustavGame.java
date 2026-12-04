@@ -41,18 +41,19 @@ public final class GustavGame implements Game {
         var resolved = dataPath.resolve(name + ".pak");
         var pakFileIndex = PakFileIndex.build(resolved);
 
-        var mainArchive = Archive.simple(pakFileIndex.index());
+        var mainArchive = Archive.of(pakFileIndex.index().values());
         var gtsAssets = mainArchive.all()
             .filter(asset -> asset.id().fullName().endsWith(".gts"))
             .toList();
         var storageManager = new StorageManager(
             pakFileIndex.sources(),
-            Set.of()
+            Set.of(),
+            new Decompressors(null)
         );
         GraniteArchive graniteArchive = new GraniteArchive(gtsAssets, storageManager, gtpName -> {
             var assetId = new GustavAssetID(gtpName);
             var gtpAsset = mainArchive.get(assetId).orElseThrow();
-            return BinarySource.wrap(storageManager.open(gtpAsset.location()));
+            return BinaryReader.wrap(storageManager.open(gtpAsset.location()));
         });
 
         var archive = Archive.combine(List.of(mainArchive, graniteArchive));

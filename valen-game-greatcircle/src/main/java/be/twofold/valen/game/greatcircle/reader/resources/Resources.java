@@ -1,6 +1,7 @@
 package be.twofold.valen.game.greatcircle.reader.resources;
 
 import wtf.reversed.toolbox.collect.*;
+import wtf.reversed.toolbox.hash.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -13,22 +14,28 @@ public record Resources(
     List<ResourcesDependency> dependencies,
     List<ResourcesSpecialHash> specialHashes,
     Ints dependencyIndex,
-    Longs stringIndex
+    Longs stringIndex,
+    long hash
 ) {
-    public static Resources read(BinarySource source) throws IOException {
-        var header = ResourcesHeader.read(source);
+    public static Resources read(BinaryReader reader) throws IOException {
+        var header = ResourcesHeader.read(reader);
 
-        source.position(Math.toIntExact(header.resourceEntriesOffset()));
-        var entries = source.readObjects(header.numResources(), ResourcesEntry::read);
+        reader.position(Math.toIntExact(header.resourceEntriesOffset()));
+        var entries = reader.readObjects(header.numResources(), ResourcesEntry::read);
 
-        source.position(Math.toIntExact(header.stringTableOffset()));
-        var strings = ResourcesStrings.read(source);
+        reader.position(Math.toIntExact(header.stringTableOffset()));
+        var strings = ResourcesStrings.read(reader);
 
-        source.position(Math.toIntExact(header.resourceDepsOffset()));
-        var dependencies = source.readObjects(header.numDependencies(), ResourcesDependency::read);
-        var specialHashes = source.readObjects(header.numSpecialHashes(), ResourcesSpecialHash::read);
-        var dependencyIndex = source.readInts(header.numDepIndices());
-        var stringIndex = source.readLongs(header.numStringIndices());
+        reader.position(Math.toIntExact(header.resourceDepsOffset()));
+        var dependencies = reader.readObjects(header.numDependencies(), ResourcesDependency::read);
+        var specialHashes = reader.readObjects(header.numSpecialHashes(), ResourcesSpecialHash::read);
+        var dependencyIndex = reader.readInts(header.numDepIndices());
+        var stringIndex = reader.readLongs(header.numStringIndices());
+
+        var end = reader.position();
+        reader.position(Math.toIntExact(header.resourceEntriesOffset()));
+        var toHash = reader.readBytes(Math.toIntExact(end - reader.position() + 4));
+        var hash = HashFunction.farmHashFingerprint64().hash(toHash).asLong();
 
         return new Resources(
             header,
@@ -37,7 +44,8 @@ public record Resources(
             dependencies,
             specialHashes,
             dependencyIndex,
-            stringIndex
+            stringIndex,
+            hash
         );
     }
 }

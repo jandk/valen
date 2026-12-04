@@ -1,0 +1,25 @@
+package be.twofold.valen.middleware.wwise.bnk;
+
+import wtf.reversed.toolbox.io.*;
+
+import java.io.*;
+import java.util.*;
+
+public record MediaIndex(
+    List<MediaHeader> media
+) {
+    public static final MediaIndex EMPTY = new MediaIndex(List.of());
+
+    public MediaIndex {
+        media = List.copyOf(media);
+    }
+
+    public static MediaIndex read(BinaryReader reader, int size) throws IOException {
+        if (size % MediaHeader.BYTES != 0) {
+            throw new IOException("Invalid size for MediaIndex");
+        }
+
+        var headers = reader.readObjects(size / MediaHeader.BYTES, MediaHeader::read);
+        return new MediaIndex(headers);
+    }
+}

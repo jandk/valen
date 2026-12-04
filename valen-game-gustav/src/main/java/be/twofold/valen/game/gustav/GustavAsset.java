@@ -10,7 +10,7 @@ public record GustavAsset(
 ) implements Asset {
     @Override
     public AssetType type() {
-        if (id.extension().equalsIgnoreCase("dds")) {
+        if (id.path().extension().equalsIgnoreCase("dds")) {
             return AssetType.TEXTURE;
         }
         return AssetType.RAW;

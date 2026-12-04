@@ -35,8 +35,8 @@ public final class GraniteContainer {
         log.info("Loaded {} textures from {}", textures.size(), gts.path());
     }
 
-    public static GraniteContainer open(BinarySource source, String path, GtpSupplier gtpSupplier) throws IOException {
-        return new GraniteContainer(Gts.read(source, path), gtpSupplier);
+    public static GraniteContainer open(BinaryReader reader, String path, GtpSupplier gtpSupplier) throws IOException {
+        return new GraniteContainer(Gts.read(reader, path), gtpSupplier);
     }
 
     public List<GraniteTexture> getTextures() {
@@ -83,7 +83,7 @@ public final class GraniteContainer {
             }
         }
 
-        return tgt.toTexture();
+        return Texture.fromSurface(tgt);
     }
 
     private boolean allTilesPresent(int tileX, int numTilesX, int tileY, int numTilesY, int layer, int level) {
@@ -125,9 +125,9 @@ public final class GraniteContainer {
             if (gtpCache.size() == CACHE_SIZE) {
                 gtpCache.keySet().removeIf(path -> !path.endsWith("_mips.gtp"));
             }
-            try (var source = gtpSupplier.open(pagePath)) {
+            try (var reader = gtpSupplier.open(pagePath)) {
                 log.info("Reading {}", pagePath);
-                var gtp = Gtp.read(source, gts.header().pageSize());
+                var gtp = Gtp.read(reader, gts.header().pageSize());
                 gtpCache.put(pagePath, gtp);
             }
         }

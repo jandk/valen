@@ -28,8 +28,8 @@ public enum GdexItemType implements ValueEnum<Integer> {
         this.value = value;
     }
 
-    public static GdexItemType read(BinarySource source) throws IOException {
-        return ValueEnum.fromValue(GdexItemType.class, (int) source.readByte());
+    public static GdexItemType read(BinaryReader reader) throws IOException {
+        return ValueEnum.fromValue(GdexItemType.class, (int) reader.readByte());
     }
 
     @Override

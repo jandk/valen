@@ -5,7 +5,7 @@
     <parent>
         <groupId>be.twofold</groupId>
         <artifactId>valen</artifactId>
-        <version>0.3.1-SNAPSHOT</version>
+        <version>0.4.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>valen-export-gltf</artifactId>
@@ -18,10 +18,6 @@
         </dependency>
         <dependency>
             <groupId>be.twofold</groupId>
-            <artifactId>valen-export-png</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>be.twofold</groupId>
             <artifactId>valen-format-gltf</artifactId>
         </dependency>
 
@@ -31,6 +27,25 @@
             <artifactId>gson</artifactId>
         </dependency>
 
+        <!-- Testing -->
+        <dependency>
+            <groupId>be.twofold</groupId>
+            <artifactId>valen-export-png</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <!-- Testing -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>--add-reads valen.export.gltf=com.google.gson</argLine>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>

@@ -5,7 +5,7 @@ import be.twofold.valen.core.geometry.*;
 import be.twofold.valen.core.scene.*;
 import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.eternal.*;
-import be.twofold.valen.game.eternal.resource.*;
+import be.twofold.valen.game.idtech.game.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -14,12 +14,12 @@ import java.util.*;
 public final class MapFileStaticInstancesReader implements AssetReader.Binary<Scene, EternalAsset> {
     @Override
     public boolean canRead(EternalAsset asset) {
-        return asset.id().type() == ResourceType.StaticInstances;
+        return asset.id().type() == ResourceType.of("staticInstances");
     }
 
     @Override
-    public Scene read(BinarySource source, EternalAsset asset, LoadingContext context) throws IOException {
-        var staticInstances = MapFileStaticInstances.read(source);
+    public Scene read(BinaryReader reader, EternalAsset asset, LoadingContext context) throws IOException {
+        var staticInstances = MapFileStaticInstances.read(reader);
 
         var instances = new ArrayList<Instance>();
         for (int i = 0; i < staticInstances.modelInstanceNames().size(); i++) {
@@ -32,8 +32,18 @@ public final class MapFileStaticInstancesReader implements AssetReader.Binary<Sc
         return new Scene(instances);
     }
 
+    /* TODO: Skip this one for now as the data is too big
+    @Override
+    public Optional<Meta.Node> readMetadata(EternalAsset asset, LoadingContext context) throws IOException {
+        try (var reader = BinaryReader.wrap(context.open(asset.location()))) {
+            var staticInstances = MapFileStaticInstances.read(reader);
+            return Optional.of(Meta.build(MethodHandles.lookup(), staticInstances));
+        }
+    }
+    */
+
     private Optional<Instance> mapToInstance(String modelName, String instanceName, MapFileStaticInstancesModelGeometry geometry, LoadingContext context) {
-        var resourceKey = EternalAssetID.from(modelName, ResourceType.Model);
+        var resourceKey = EternalAssetID.from(modelName, ResourceType.of("model"));
         if (!context.exists(resourceKey)) {
             return Optional.empty();
         }

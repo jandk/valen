@@ -8,97 +8,97 @@ import java.nio.charset.*;
 import java.util.*;
 
 final class GdexReader {
-    private final BinarySource source;
+    private final BinaryReader reader;
 
-    GdexReader(BinarySource source) {
-        this.source = Objects.requireNonNull(source);
+    GdexReader(BinaryReader reader) {
+        this.reader = Objects.requireNonNull(reader);
     }
 
     Gdex read() throws IOException {
-        var tag = GdexItemTag.read(source);
-        var type = GdexItemType.read(source);
-        var flags = GdexItemFlags.read(source);
-        var size = Short.toUnsignedInt(source.readShort());
+        var tag = GdexItemTag.read(reader);
+        var type = GdexItemType.read(reader);
+        var flags = GdexItemFlags.read(reader);
+        var size = Short.toUnsignedInt(reader.readShort());
         if (flags == GdexItemFlags.LONG_HEADER) {
-            size = Math.toIntExact(size | Integer.toUnsignedLong(source.readInt()) << 16);
+            size = Math.toIntExact(size | Integer.toUnsignedLong(reader.readInt()) << 16);
         }
 
         var result = read(type, tag, size);
-        source.position((source.position() + 3) & ~3);
+        reader.position((reader.position() + 3) & ~3);
         return result;
     }
 
     private Gdex read(GdexItemType type, GdexItemTag tag, int size) throws IOException {
         return switch (type) {
             case RAW -> {
-                var value = source.readBytes(Math.toIntExact(size));
+                var value = reader.readBytes(Math.toIntExact(size));
                 yield new GdexRaw(tag, value);
             }
             case STRUCT -> {
-                var position = source.position();
+                var position = reader.position();
                 var values = new ArrayList<Gdex>();
-                while (source.position() < position + size) {
+                while (reader.position() < position + size) {
                     values.add(read());
                 }
-                if (source.position() > position + size) {
+                if (reader.position() > position + size) {
                     throw new IOException("Read past end of struct");
                 }
                 yield new GdexStruct(tag, values);
             }
             case STRING -> {
-                var value = source.readString(size - 2, StandardCharsets.UTF_16LE);
-                source.skip(2);
+                var value = reader.readString(size - 2, StandardCharsets.UTF_16LE);
+                reader.skip(2);
                 yield new GdexString(tag, value);
             }
             case INT32 -> {
                 verifySize(size, Integer.BYTES, "int32");
-                yield new GdexInt32(tag, source.readInt());
+                yield new GdexInt32(tag, reader.readInt());
             }
             case INT64 -> {
                 verifySize(size, Long.BYTES, "int64");
-                yield new GdexInt64(tag, source.readLong());
+                yield new GdexInt64(tag, reader.readLong());
             }
             case FLOAT -> {
                 verifySize(size, Float.BYTES, "float");
-                yield new GdexFloat(tag, source.readFloat());
+                yield new GdexFloat(tag, reader.readFloat());
             }
             case DOUBLE -> {
                 verifySize(size, Double.BYTES, "double");
-                yield new GdexDouble(tag, source.readDouble());
+                yield new GdexDouble(tag, reader.readDouble());
             }
             case DATE -> {
                 var epoch = 630822816000000000L; // 2000-01-01
-                var value = DotNetUtils.ticksToInstant(epoch + source.readLong());
+                var value = DotNetUtils.ticksToInstant(epoch + reader.readLong());
                 yield new GdexDate(tag, value);
             }
             case INT32_ARRAY -> {
                 var count = verifyArraySize(size, Integer.BYTES, "int32_array");
-                var values = source.readObjects(count, BinarySource::readInt);
+                var values = reader.readObjects(count, BinaryReader::readInt);
                 yield new GdexInt32Array(tag, values);
             }
             case FLOAT_ARRAY -> {
                 var count = verifyArraySize(size, Float.BYTES, "float_array");
-                var values = source.readObjects(count, BinarySource::readFloat);
+                var values = reader.readObjects(count, BinaryReader::readFloat);
                 yield new GdexFloatArray(tag, values);
             }
             case INT64_ARRAY -> {
                 var count = verifyArraySize(size, Long.BYTES, "int64_array");
-                var values = source.readObjects(count, BinarySource::readLong);
+                var values = reader.readObjects(count, BinaryReader::readLong);
                 yield new GdexInt64Array(tag, values);
             }
             case DOUBLE_ARRAY -> {
                 var count = verifyArraySize(size, Double.BYTES, "double_array");
-                var values = source.readObjects(count, BinarySource::readDouble);
+                var values = reader.readObjects(count, BinaryReader::readDouble);
                 yield new GdexDoubleArray(tag, values);
             }
             case GUID -> {
                 verifySize(size, 16, "guid");
-                var value = DotNetUtils.guidBytesToUUID(source.readBytes(16));
+                var value = DotNetUtils.guidBytesToUUID(reader.readBytes(16));
                 yield new GdexGuid(tag, value);
             }
             case GUID_ARRAY -> {
                 var count = verifyArraySize(size, 16, "guid_array");
-                var values = source.readObjects(count, r -> DotNetUtils.guidBytesToUUID(r.readBytes(16)));
+                var values = reader.readObjects(count, r -> DotNetUtils.guidBytesToUUID(r.readBytes(16)));
                 yield new GdexGuidArray(tag, values);
             }
         };

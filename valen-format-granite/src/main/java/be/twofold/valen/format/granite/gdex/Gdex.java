@@ -16,8 +16,8 @@ public sealed abstract class Gdex
         this.tag = Objects.requireNonNull(tag);
     }
 
-    public static Gdex read(BinarySource source) throws IOException {
-        return new GdexReader(source).read();
+    public static Gdex read(BinaryReader reader) throws IOException {
+        return new GdexReader(reader).read();
     }
 
     public GdexItemTag tag() {

@@ -9,9 +9,9 @@ public record GtsLayer(
     DataType type,
     int color
 ) {
-    public static GtsLayer read(BinarySource source) throws IOException {
-        var type = DataType.fromValue(source.readInt());
-        var color = source.readInt();
+    public static GtsLayer read(BinaryReader reader) throws IOException {
+        var type = DataType.fromValue(reader.readInt());
+        var color = reader.readInt();
 
         return new GtsLayer(
             type,

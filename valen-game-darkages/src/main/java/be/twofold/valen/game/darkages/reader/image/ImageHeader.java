@@ -1,6 +1,6 @@
 package be.twofold.valen.game.darkages.reader.image;
 
-import be.twofold.valen.game.idtech.defines.*;
+import be.twofold.valen.game.idtech.reader.image.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -24,32 +24,32 @@ public record ImageHeader(
     byte unknown,
     int streamDBMipCount
 ) {
-    public static ImageHeader read(BinarySource source) throws IOException {
-        source.expectByte((byte) 'B');
-        source.expectByte((byte) 'I');
-        source.expectByte((byte) 'M');
-        var version = source.readByte();
+    public static ImageHeader read(BinaryReader reader) throws IOException {
+        reader.expectByte((byte) 'B');
+        reader.expectByte((byte) 'I');
+        reader.expectByte((byte) 'M');
+        var version = reader.readByte();
 
-        var textureType = TextureType.fromValue(source.readInt());
-        var textureMaterialKind = toMaterialKind(source.readInt());
-        var pixelWidth = source.readInt();
-        var pixelHeight = source.readInt();
-        var depth = source.readInt();
-        var mipCount = source.readInt();
-        var unkFlags = source.readInt();
-        var albedoSpecularBias = source.readFloat();
-        var albedoSpecularScale = source.readFloat();
-        source.expectByte((byte) 0);
-        var textureFormat = toTextureFormat(source.readInt());
-        source.expectInt(8); // always 8
-        source.expectInt(0); // padding
-        source.expectShort((short) 0); // padding
-        var streamed = source.readBool(BoolFormat.BYTE);
-        var singleStream = source.readBool(BoolFormat.BYTE);
-        var noMips = source.readBool(BoolFormat.BYTE);
-        var fftBloom = source.readBool(BoolFormat.BYTE);
-        byte unknown = version >= 24 ? source.readByte() : 0;
-        var streamDBMipCount = source.readInt();
+        var textureType = TextureType.read(reader);
+        var textureMaterialKind = TextureMaterialKind.read(reader);
+        var pixelWidth = reader.readInt();
+        var pixelHeight = reader.readInt();
+        var depth = reader.readInt();
+        var mipCount = reader.readInt();
+        var unkFlags = reader.readInt();
+        var albedoSpecularBias = reader.readFloat();
+        var albedoSpecularScale = reader.readFloat();
+        reader.expectByte((byte) 0);
+        var textureFormat = toTextureFormat(reader.readInt());
+        reader.expectInt(8); // always 8
+        reader.expectInt(0); // padding
+        reader.expectShort((short) 0); // padding
+        var streamed = reader.readBool(BoolFormat.BYTE);
+        var singleStream = reader.readBool(BoolFormat.BYTE);
+        var noMips = reader.readBool(BoolFormat.BYTE);
+        var fftBloom = reader.readBool(BoolFormat.BYTE);
+        byte unknown = version >= 24 ? reader.readByte() : 0;
+        var streamDBMipCount = reader.readInt();
 
         return new ImageHeader(
             version,
@@ -88,33 +88,6 @@ public record ImageHeader(
         return mipCount * faces;
     }
 
-    private static TextureMaterialKind toMaterialKind(int value) {
-        return switch (value) {
-            case +0 -> TextureMaterialKind.TMK_NONE;
-            case +1 -> TextureMaterialKind.TMK_ALBEDO;
-            case +2 -> TextureMaterialKind.TMK_SPECULAR;
-            case +3 -> TextureMaterialKind.TMK_NORMAL;
-            case +4 -> TextureMaterialKind.TMK_SMOOTHNESS;
-            case +5 -> TextureMaterialKind.TMK_COVER;
-            case +6 -> TextureMaterialKind.TMK_SSSMASK;
-            case +7 -> TextureMaterialKind.TMK_COLORMASK;
-            case +8 -> TextureMaterialKind.TMK_BLOOMMASK;
-            case +9 -> TextureMaterialKind.TMK_HEIGHTMAP;
-            case 10 -> TextureMaterialKind.TMK_DECALALBEDO;
-            case 11 -> TextureMaterialKind.TMK_DECALNORMAL;
-            case 12 -> TextureMaterialKind.TMK_DECALSPECULAR;
-            case 13 -> TextureMaterialKind.TMK_LIGHTPROJECT;
-            case 14 -> TextureMaterialKind.TMK_PARTICLE;
-            case 15 -> TextureMaterialKind.TMK_DECALHEIGHTMAP;
-            case 16 -> TextureMaterialKind.TMK_AO;
-            case 18 -> TextureMaterialKind.TMK_UI;
-            case 19 -> TextureMaterialKind.TMK_FONT;
-            case 20 -> TextureMaterialKind.TMK_LEGACY_FLASH_UI;
-            case 22 -> TextureMaterialKind.TMK_BLENDMASK;
-            case 23 -> TextureMaterialKind.TMK_PAINTEDDATAGRID;
-            default -> throw new UnsupportedOperationException("Unsupported texture material kind value " + value);
-        };
-    }
 
     private static TextureFormat toTextureFormat(int value) {
         return switch (value) {
@@ -124,7 +97,7 @@ public record ImageHeader(
             case +3 -> TextureFormat.FMT_RGBA8;
             case +4 -> TextureFormat.FMT_ARGB8;
             case +5 -> TextureFormat.FMT_ALPHA;
-            case +6 -> TextureFormat.FMT_L8A8_DEPRECATED;
+            case +6 -> TextureFormat.FMT_L8A8;
             case +7 -> TextureFormat.FMT_RG8;
             case +8 -> TextureFormat.FMT_LUM8_DEPRECATED;
             case +9 -> TextureFormat.FMT_INT8_DEPRECATED;

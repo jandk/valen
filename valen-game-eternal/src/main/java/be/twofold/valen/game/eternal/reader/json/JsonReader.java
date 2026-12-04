@@ -2,7 +2,7 @@ package be.twofold.valen.game.eternal.reader.json;
 
 import be.twofold.valen.core.game.*;
 import be.twofold.valen.game.eternal.*;
-import be.twofold.valen.game.eternal.resource.*;
+import be.twofold.valen.game.idtech.game.*;
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
@@ -12,12 +12,12 @@ import java.nio.*;
 public final class JsonReader implements AssetReader.Binary<Bytes, EternalAsset> {
     @Override
     public boolean canRead(EternalAsset asset) {
-        return asset.id().type() == ResourceType.Json;
+        return asset.id().type() == ResourceType.of("json");
     }
 
     @Override
-    public Bytes read(BinarySource source, EternalAsset asset, LoadingContext context) throws IOException {
-        int size = source.order(ByteOrder.BIG_ENDIAN).readLongAsInt();
-        return source.readBytes(size);
+    public Bytes read(BinaryReader reader, EternalAsset asset, LoadingContext context) throws IOException {
+        int size = reader.order(ByteOrder.BIG_ENDIAN).readLongAsInt();
+        return reader.readBytes(size);
     }
 }

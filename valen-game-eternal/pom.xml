@@ -5,7 +5,7 @@
     <parent>
         <groupId>be.twofold</groupId>
         <artifactId>valen</artifactId>
-        <version>0.3.1-SNAPSHOT</version>
+        <version>0.4.1-SNAPSHOT</version>
     </parent>
 
     <artifactId>valen-game-eternal</artifactId>
@@ -16,15 +16,10 @@
             <groupId>be.twofold</groupId>
             <artifactId>valen-game-idtech</artifactId>
         </dependency>
+        <dependency>
+            <groupId>be.twofold</groupId>
+            <artifactId>valen-middleware-wwise</artifactId>
+        </dependency>
     </dependencies>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-            </plugin>
-        </plugins>
-    </build>
 
 </project>

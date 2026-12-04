@@ -1,5 +1,8 @@
 package be.twofold.valen.export.dds;
 
+import wtf.reversed.toolbox.io.*;
+
+import java.io.*;
 import java.nio.*;
 
 public record DdsHeaderDxt10(
@@ -42,14 +45,11 @@ public record DdsHeaderDxt10(
         );
     }
 
-    public ByteBuffer toBuffer() {
-        return ByteBuffer.allocate(SIZE)
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .putInt(dxgiFormat.getCode())
-            .putInt(resourceDimension)
-            .putInt(miscFlag)
-            .putInt(arraySize)
-            .putInt(miscFlags2)
-            .flip();
+    public void writeTo(BinaryWriter writer) throws IOException {
+        writer.writeInt(dxgiFormat.getCode());
+        writer.writeInt(resourceDimension);
+        writer.writeInt(miscFlag);
+        writer.writeInt(arraySize);
+        writer.writeInt(miscFlags2);
     }
 }

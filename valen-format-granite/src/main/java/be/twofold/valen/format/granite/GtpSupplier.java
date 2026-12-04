@@ -5,5 +5,5 @@ import wtf.reversed.toolbox.io.*;
 import java.io.*;
 
 public interface GtpSupplier {
-    BinarySource open(String name) throws IOException;
+    BinaryReader open(String name) throws IOException;
 }

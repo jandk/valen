@@ -13,15 +13,14 @@ public record MapResourcesAsset(
     int unknown3,
     int unknown4
 ) {
-    public static MapResourcesAsset read(BinarySource source) throws IOException {
-        int type = source.order(ByteOrder.BIG_ENDIAN).readInt();
-        String name = source.order(ByteOrder.LITTLE_ENDIAN).readString(StringFormat.INT_LENGTH);
-        int unknown1 = source.order(ByteOrder.BIG_ENDIAN).readInt();
-        int unknown2 = source.readInt();
-        int unknown3 = source.readInt();
-        source.expectInt(0);
-        source.expectInt(0);
-        int unknown4 = source.readInt();
+    public static MapResourcesAsset read(BinaryReader reader) throws IOException {
+        int type = reader.order(ByteOrder.BIG_ENDIAN).readInt();
+        String name = reader.order(ByteOrder.LITTLE_ENDIAN).readString(StringFormat.INT_LENGTH);
+        int unknown1 = reader.order(ByteOrder.BIG_ENDIAN).readInt();
+        int unknown2 = reader.readInt();
+        int unknown3 = reader.readInt();
+        reader.expectZeros(8);
+        int unknown4 = reader.readInt();
         return new MapResourcesAsset(
             type,
             name,

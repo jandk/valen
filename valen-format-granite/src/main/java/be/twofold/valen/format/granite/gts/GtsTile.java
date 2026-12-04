@@ -11,12 +11,12 @@ public record GtsTile(
     short tileCount,
     int tileOffset
 ) {
-    public static GtsTile read(BinarySource source) throws IOException {
-        var fileIndex = source.readShort();
-        var pageIndex = source.readShort();
-        var chunkIndex = source.readShort();
-        var tileCount = source.readShort();
-        var tileOffset = source.readInt();
+    public static GtsTile read(BinaryReader reader) throws IOException {
+        var fileIndex = reader.readShort();
+        var pageIndex = reader.readShort();
+        var chunkIndex = reader.readShort();
+        var tileCount = reader.readShort();
+        var tileOffset = reader.readInt();
 
         return new GtsTile(
             fileIndex,

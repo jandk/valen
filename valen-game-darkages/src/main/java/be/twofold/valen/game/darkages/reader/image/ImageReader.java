@@ -3,15 +3,16 @@ package be.twofold.valen.game.darkages.reader.image;
 import be.twofold.valen.core.game.*;
 import be.twofold.valen.core.texture.*;
 import be.twofold.valen.core.texture.shader.node.*;
+import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.darkages.*;
 import be.twofold.valen.game.darkages.reader.*;
-import be.twofold.valen.game.darkages.reader.resources.*;
-import be.twofold.valen.game.idtech.defines.*;
+import be.twofold.valen.game.idtech.game.*;
+import be.twofold.valen.game.idtech.reader.image.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
+import java.lang.invoke.*;
 import java.util.*;
-import java.util.function.*;
 
 public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAsset> {
     private final boolean readStreams;
@@ -22,18 +23,26 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
 
     @Override
     public boolean canRead(DarkAgesAsset asset) {
-        return asset.id().type() == ResourcesType.Image;
+        return asset.id().type() == ResourceType.of("image");
     }
 
     @Override
-    public Texture read(BinarySource source, DarkAgesAsset asset, LoadingContext context) throws IOException {
-        var image = read(source, asset.hash(), context);
+    public Texture read(BinaryReader reader, DarkAgesAsset asset, LoadingContext context) throws IOException {
+        var image = read(reader, asset.hash(), context);
         return map(image);
     }
 
-    public Image read(BinarySource source, long hash, LoadingContext context) throws IOException {
-        var image = Image.read(source);
-        source.expectEnd();
+    @Override
+    public Optional<Meta.Node> readMetadata(DarkAgesAsset asset, LoadingContext context) throws IOException {
+        try (var reader = BinaryReader.wrap(context.open(asset.location()))) {
+            var image = Image.read(reader);
+            return Optional.of(Meta.build(MethodHandles.lookup(), image));
+        }
+    }
+
+    public Image read(BinaryReader reader, long hash, LoadingContext context) throws IOException {
+        var image = Image.read(reader);
+        reader.expectEnd();
 
         if (readStreams) {
             /*
@@ -56,7 +65,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
         var uncompressedSize = lastMip.cumulativeSizeStreamDB() + lastMip.decompressedSize();
         var streamId = Hash.hash(hash, 0, 0);
         var bytes = context.open(new DarkAgesStreamLocation(streamId, uncompressedSize));
-        try (var mipSource = BinarySource.wrap(bytes)) {
+        try (var mipSource = BinaryReader.wrap(bytes)) {
             for (var i = 0; i < image.header().totalMipCount(); i++) {
                 image.mipData()[i] = mipSource.readBytes(image.mipInfos().get(i).decompressedSize());
             }
@@ -80,7 +89,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
             case TT_3D -> TextureKind.TEXTURE_3D;
             case TT_CUBIC -> TextureKind.CUBE_MAP;
         };
-        var format = toImageFormat(image.header().textureFormat());
+        var format = image.header().textureFormat().toImageFormat();
         var width = minMip < 0 ? image.header().pixelWidth() : image.mipInfos().get(minMip).mipPixelWidth();
         var height = minMip < 0 ? image.header().pixelHeight() : image.mipInfos().get(minMip).mipPixelHeight();
         var depth = minMip < 0 ? image.header().depth() : image.mipInfos().get(minMip).mipPixelDepth();
@@ -93,7 +102,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
 
         var scale = image.header().albedoSpecularScale();
         var bias = image.header().albedoSpecularBias();
-        UnaryOperator<ShaderNode> scaleAndBias = node -> ShaderNode.scaleAndBias(node, scale, bias);
+        var scaleAndBias = ShaderNode.scaleAndBias(scale, bias);
 
         return new Texture(format, kind, width, height, depthOrLayers, surfaces, scaleAndBias);
     }
@@ -117,27 +126,5 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
             }
         }
         return List.copyOf(surfaces);
-    }
-
-    private be.twofold.valen.core.texture.TextureFormat toImageFormat(be.twofold.valen.game.idtech.defines.TextureFormat format) {
-        // I might not be sure about all these mappings, but it's a start
-        return switch (format) {
-            case FMT_ALPHA, FMT_R8 -> be.twofold.valen.core.texture.TextureFormat.R8_UNORM;
-            case FMT_BC1, FMT_BC1_ZERO_ALPHA -> be.twofold.valen.core.texture.TextureFormat.BC1_UNORM;
-            case FMT_BC1_SRGB -> be.twofold.valen.core.texture.TextureFormat.BC1_SRGB;
-            case FMT_BC3 -> be.twofold.valen.core.texture.TextureFormat.BC3_UNORM;
-            case FMT_BC3_SRGB -> be.twofold.valen.core.texture.TextureFormat.BC3_SRGB;
-            case FMT_BC4 -> be.twofold.valen.core.texture.TextureFormat.BC4_UNORM;
-            case FMT_BC5 -> be.twofold.valen.core.texture.TextureFormat.BC5_UNORM;
-            case FMT_BC6H_UF16 -> be.twofold.valen.core.texture.TextureFormat.BC6H_UFLOAT;
-            case FMT_BC7 -> be.twofold.valen.core.texture.TextureFormat.BC7_UNORM;
-            case FMT_BC7_SRGB -> be.twofold.valen.core.texture.TextureFormat.BC7_SRGB;
-            case FMT_RG16F -> be.twofold.valen.core.texture.TextureFormat.R16G16_SFLOAT;
-            case FMT_RG8 -> be.twofold.valen.core.texture.TextureFormat.R8G8_UNORM;
-            case FMT_RGBA8 -> be.twofold.valen.core.texture.TextureFormat.R8G8B8A8_UNORM;
-            case FMT_X16 -> be.twofold.valen.core.texture.TextureFormat.R16_UNORM;
-            case FMT_X16F -> be.twofold.valen.core.texture.TextureFormat.R16_SFLOAT;
-            default -> throw new UnsupportedOperationException("Unsupported format: " + format);
-        };
     }
 }

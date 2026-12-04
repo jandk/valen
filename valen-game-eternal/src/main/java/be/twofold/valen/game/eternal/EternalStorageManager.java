@@ -12,11 +12,12 @@ public final class EternalStorageManager extends StorageManager {
     private final Map<Long, Location.FileSlice> streamIndex;
 
     public EternalStorageManager(
-        Map<Path, BinarySource> sources,
+        Map<Path, BinaryReader> sources,
         Set<Path> shared,
-        Map<Long, Location.FileSlice> streamIndex
+        Map<Long, Location.FileSlice> streamIndex,
+        Decompressors decompressors
     ) {
-        super(sources, shared); // TODO: Fix decompressors
+        super(sources, shared, decompressors);
         this.streamIndex = Map.copyOf(streamIndex);
     }
 

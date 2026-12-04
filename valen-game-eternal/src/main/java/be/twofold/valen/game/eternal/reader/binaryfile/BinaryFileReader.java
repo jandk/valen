@@ -2,7 +2,7 @@ package be.twofold.valen.game.eternal.reader.binaryfile;
 
 import be.twofold.valen.core.game.*;
 import be.twofold.valen.game.eternal.*;
-import be.twofold.valen.game.eternal.resource.*;
+import be.twofold.valen.game.idtech.game.*;
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
@@ -15,16 +15,16 @@ import java.util.*;
 public final class BinaryFileReader implements AssetReader.Binary<Bytes, EternalAsset> {
     @Override
     public boolean canRead(EternalAsset asset) {
-        return asset.id().type() == ResourceType.BinaryFile;
+        return asset.id().type() == ResourceType.of("binaryFile");
     }
 
     @Override
-    public Bytes read(BinarySource source, EternalAsset asset, LoadingContext context) throws IOException {
+    public Bytes read(BinaryReader reader, EternalAsset asset, LoadingContext context) throws IOException {
         try {
-            var salt = source.readBytes(12);
-            var iVec = source.readBytes(16);
-            var text = source.readBytes(Math.toIntExact(source.size() - (12 + 16 + 32)));
-            var hmac = source.readBytes(32);
+            var salt = reader.readBytes(12);
+            var iVec = reader.readBytes(16);
+            var text = reader.readBytes(Math.toIntExact(reader.size() - (12 + 16 + 32)));
+            var hmac = reader.readBytes(32);
 
             var digest = MessageDigest.getInstance("SHA-256");
             digest.update(salt.asBuffer());

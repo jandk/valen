@@ -11,15 +11,15 @@ public record GtsLevel(
     int offset,
     Ints indices
 ) {
-    public static GtsLevel read(BinarySource source, int layerCount) throws IOException {
-        var width = source.readInt();
-        var height = source.readInt();
-        var offset = source.readLongAsInt();
+    public static GtsLevel read(BinaryReader reader, int layerCount) throws IOException {
+        var width = reader.readInt();
+        var height = reader.readInt();
+        var offset = reader.readLongAsInt();
 
         // Step out
-        var position = source.position();
-        var indices = source.position(offset).readInts(width * height * layerCount);
-        source.position(position);
+        var position = reader.position();
+        var indices = reader.position(offset).readInts(width * height * layerCount);
+        reader.position(position);
 
         return new GtsLevel(
             width,

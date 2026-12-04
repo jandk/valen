@@ -31,8 +31,8 @@ public final class GraniteArchive implements Archive {
 
         var containers = new HashMap<String, GraniteContainer>();
         for (var asset : gtsAssets) {
-            var source = BinarySource.wrap(storage.open(asset.location()));
-            var container = GraniteContainer.open(source, asset.id().fullName(), gtpSupplier);
+            var reader = BinaryReader.wrap(storage.open(asset.location()));
+            var container = GraniteContainer.open(reader, asset.id().fullName(), gtpSupplier);
             containers.put(asset.id().fullName(), container);
         }
         return Map.copyOf(containers);

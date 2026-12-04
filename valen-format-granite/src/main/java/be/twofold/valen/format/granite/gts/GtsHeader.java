@@ -30,40 +30,40 @@ public record GtsHeader(
     int paramBlockOffset,
     int thumbnailOffset
 ) {
-    public static GtsHeader read(BinarySource source) throws IOException {
-        source.expectInt(0x47505247);
-        var version = source.readInt();
+    public static GtsHeader read(BinaryReader reader) throws IOException {
+        reader.expectInt(0x47505247);
+        var version = reader.readInt();
         if (version != 5 && version != 6) {
             throw new UnsupportedOperationException("Unsupported version: " + version);
         }
-        source.expectInt(0);
-        var guid = DotNetUtils.guidBytesToUUID(source.readBytes(16));
-        var layerCount = source.readInt();
-        var layerOffset = source.readLongAsInt();
-        var levelCount = source.readInt();
-        var levelOffset = source.readLongAsInt();
-        var tileWidth = source.readInt();
-        var tileHeight = source.readInt();
-        var tileBorder = source.readInt();
-        var maxTileSize = source.readInt();
-        var tileCount = source.readInt();
-        var tileOffset = source.readLongAsInt();
-        source.expectLong(0);
-        var tileIndexCount = source.readInt();
-        var tileIndexOffset = source.readLongAsInt();
+        reader.expectInt(0);
+        var guid = DotNetUtils.guidBytesToUUID(reader.readBytes(16));
+        var layerCount = reader.readInt();
+        var layerOffset = reader.readLongAsInt();
+        var levelCount = reader.readInt();
+        var levelOffset = reader.readLongAsInt();
+        var tileWidth = reader.readInt();
+        var tileHeight = reader.readInt();
+        var tileBorder = reader.readInt();
+        var maxTileSize = reader.readInt();
+        var tileCount = reader.readInt();
+        var tileOffset = reader.readLongAsInt();
+        reader.expectLong(0);
+        var tileIndexCount = reader.readInt();
+        var tileIndexOffset = reader.readLongAsInt();
         for (int i = 0; i < 7; i++) {
-            source.expectInt(0);
+            reader.expectInt(0);
         }
-        var pageSize = source.readInt();
-        var pageFileCount = source.readInt();
-        var pageFileOffset = source.readLongAsInt();
-        var metaSize = source.readInt();
-        var metaOffset = source.readLongAsInt();
-        var paramBlockCount = source.readInt();
-        var paramBlockOffset = source.readLongAsInt();
-        var thumbnailOffset = source.readLongAsInt();
+        var pageSize = reader.readInt();
+        var pageFileCount = reader.readInt();
+        var pageFileOffset = reader.readLongAsInt();
+        var metaSize = reader.readInt();
+        var metaOffset = reader.readLongAsInt();
+        var paramBlockCount = reader.readInt();
+        var paramBlockOffset = reader.readLongAsInt();
+        var thumbnailOffset = reader.readLongAsInt();
         for (int i = 0; i < 4; i++) {
-            source.expectInt(0);
+            reader.expectInt(0);
         }
 
         return new GtsHeader(

@@ -3,7 +3,7 @@ package be.twofold.valen.game.darkages.reader.strandshair;
 import be.twofold.valen.core.game.*;
 import be.twofold.valen.core.geometry.*;
 import be.twofold.valen.game.darkages.*;
-import be.twofold.valen.game.darkages.reader.resources.*;
+import be.twofold.valen.game.idtech.game.*;
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.math.*;
@@ -14,12 +14,12 @@ import java.util.*;
 public final class StrandsHairReader implements AssetReader.Binary<Model, DarkAgesAsset> {
     @Override
     public boolean canRead(DarkAgesAsset asset) {
-        return asset.id().type() == ResourcesType.StrandsHair;
+        return asset.id().type() == ResourceType.of("strandsHair");
     }
 
     @Override
-    public Model read(BinarySource source, DarkAgesAsset asset, LoadingContext context) throws IOException {
-        var strandsHair = StrandsHair.read(source);
+    public Model read(BinaryReader reader, DarkAgesAsset asset, LoadingContext context) throws IOException {
+        var strandsHair = StrandsHair.read(reader);
 
         var segments = getSegments(strandsHair.strands());
         var positions = getPositions(
@@ -28,7 +28,7 @@ public final class StrandsHairReader implements AssetReader.Binary<Model, DarkAg
             strandsHair.header().compressionPosBias()
         );
 
-        var hair = new Hair(asset.id().fileName(), segments, positions);
+        var hair = new Hair(asset.id().path().fileName(), segments, positions);
         return new Model(List.of(), Axis.Z)
             .withHair(Optional.of(hair));
     }

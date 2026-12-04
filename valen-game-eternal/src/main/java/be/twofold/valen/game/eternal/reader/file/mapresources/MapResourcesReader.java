@@ -1,12 +1,15 @@
 package be.twofold.valen.game.eternal.reader.file.mapresources;
 
 import be.twofold.valen.core.game.*;
+import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.eternal.*;
 import be.twofold.valen.game.eternal.reader.file.FileReader;
-import be.twofold.valen.game.eternal.resource.*;
+import be.twofold.valen.game.idtech.game.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
+import java.lang.invoke.*;
+import java.util.*;
 
 public final class MapResourcesReader implements AssetReader.Binary<MapResources, EternalAsset> {
     private final FileReader fileReader;
@@ -17,13 +20,22 @@ public final class MapResourcesReader implements AssetReader.Binary<MapResources
 
     @Override
     public boolean canRead(EternalAsset asset) {
-        return asset.id().type() == ResourceType.File
-            && asset.id().extension().equals("mapresources");
+        return asset.id().type() == ResourceType.of("file")
+            && asset.id().path().extension().equals("mapresources");
     }
 
     @Override
-    public MapResources read(BinarySource source, EternalAsset asset, LoadingContext context) throws IOException {
-        var bytes = fileReader.read(source, asset, context);
-        return MapResources.read(BinarySource.wrap(bytes));
+    public MapResources read(BinaryReader reader, EternalAsset asset, LoadingContext context) throws IOException {
+        var bytes = fileReader.read(reader, asset, context);
+        return MapResources.read(BinaryReader.wrap(bytes));
+    }
+
+    @Override
+    public Optional<Meta.Node> readMetadata(EternalAsset asset, LoadingContext context) throws IOException {
+        try (var reader = BinaryReader.wrap(context.open(asset.location()))) {
+            var bytes = fileReader.read(reader, asset, context);
+            var mapResources = MapResources.read(BinaryReader.wrap(bytes));
+            return Optional.of(Meta.build(MethodHandles.lookup(), mapResources));
+        }
     }
 }
