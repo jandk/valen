@@ -1,6 +1,7 @@
 package be.twofold.valen.format.granite;
 
 import be.twofold.valen.core.game.*;
+import wtf.reversed.toolbox.collect.*;
 
 import java.util.*;
 
@@ -17,7 +18,7 @@ public record GraniteAsset(
 
     @Override
     public Location location() {
-        throw new UnsupportedOperationException();
+        return new Location.InMemory(Bytes.empty());
     }
 
     @Override

@@ -19,7 +19,7 @@ public final class GustavGameFactory implements GameFactory<GustavGame> {
 
     @Override
     public Set<String> executableNames() {
-        return Set.of("bg3.exe");
+        return Set.of("bin/bg3.exe", "bin/bg3_dx11.exe");
     }
 
     @Override

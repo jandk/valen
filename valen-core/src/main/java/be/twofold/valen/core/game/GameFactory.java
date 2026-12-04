@@ -17,7 +17,8 @@ public interface GameFactory<T extends Game> {
     T load(Path path) throws IOException;
 
     default boolean canLoad(Path path) {
-        return executableNames().contains(path.getFileName().toString());
+        return executableNames().stream()
+            .anyMatch(path::endsWith);
     }
 
     static List<GameEntry> detectInstalled() throws IOException {
