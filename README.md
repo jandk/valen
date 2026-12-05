@@ -143,3 +143,21 @@ So. Much. Todo...
   my partners in crime haha
 * [Doom 2016+ Modding Discord](https://discord.gg/fuvAdZrng) - For being a great community.
 * XeNTaX Discord - Unfortunately closed, but it was awesome while it lasted.
+
+## Disclaimer
+
+Valen is an independent project. It is not sponsored by, endorsed by, or affiliated with id Software, MachineGames,
+Bethesda Softworks, ZeniMax Media, Microsoft, or any other company whose games it supports.
+
+All game assets, file formats, trademarks and other intellectual property belong to their respective owners.
+
+## License
+
+Copyright (C) 2023-2026 The Valen Authors
+
+Valen is licensed under the [GNU General Public License v3.0](LICENSE).
+
+Porting, translating or adapting Valen's code to another engine or tool, including plugins, add-ons, importers, game
+mounts, asset tools or libraries, creates a derivative work. Such work must be released under the GPLv3 with its source
+code and attribution to this project. This applies whether the code is copied by hand, rewritten from it, or generated
+by an AI tool from it.
