@@ -2,6 +2,7 @@ package be.twofold.valen.core.audio.riff;
 
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
+import wtf.reversed.toolbox.type.*;
 import wtf.reversed.toolbox.util.*;
 
 import java.io.*;
