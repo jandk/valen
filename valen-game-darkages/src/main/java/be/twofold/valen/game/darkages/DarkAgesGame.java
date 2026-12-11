@@ -1,6 +1,7 @@
 package be.twofold.valen.game.darkages;
 
 import be.twofold.valen.core.game.*;
+import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.darkages.reader.anim.*;
 import be.twofold.valen.game.darkages.reader.basemodel.*;
 import be.twofold.valen.game.darkages.reader.binaryfile.*;
@@ -140,13 +141,7 @@ public final class DarkAgesGame implements Game {
     public void close() throws IOException {
         // Unload for the next game
         DECL_READER.clearCache();
-        closeAll(commonResources.sources());
-        closeAll(streamDbIndex.sources());
-    }
-
-    private void closeAll(Map<Path, BinaryReader> sources) throws IOException {
-        for (var reader : sources.values()) {
-            reader.close();
-        }
+        IOUtils.closeAll(commonResources.sources().values());
+        IOUtils.closeAll(streamDbIndex.sources().values());
     }
 }
