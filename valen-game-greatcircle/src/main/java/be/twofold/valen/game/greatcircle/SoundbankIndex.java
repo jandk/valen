@@ -1,6 +1,7 @@
 package be.twofold.valen.game.greatcircle;
 
 import be.twofold.valen.core.game.*;
+import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.greatcircle.reader.soundmetadata.*;
 import be.twofold.valen.game.idtech.reader.mask.*;
 import be.twofold.valen.middleware.wwise.bnk.*;
@@ -76,7 +77,7 @@ public final class SoundbankIndex {
 
     private List<WwiseAsset> loadExternalAssets() throws IOException {
         var result = new ArrayList<WwiseAsset>();
-        for (var directory : listDirectories(externalPath)) {
+        for (var directory : IOUtils.listDirectories(externalPath)) {
             var prefix = "externalsources/" + directory.getFileName();
             for (var asset : openPacks(listPacks(directory))) {
                 var name = asset.id().fullName();
@@ -95,18 +96,8 @@ public final class SoundbankIndex {
     }
 
     private static List<Path> listPacks(Path path) throws IOException {
-        try (var stream = Files.list(path)) {
-            return stream
-                .filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".pack"))
+        return IOUtils.listFiles(path).stream()
+                .filter(p -> p.getFileName().toString().endsWith(".pack"))
                 .toList();
-        }
-    }
-
-    private static List<Path> listDirectories(Path path) throws IOException {
-        try (var stream = Files.list(path)) {
-            return stream
-                .filter(Files::isDirectory)
-                .toList();
-        }
     }
 }

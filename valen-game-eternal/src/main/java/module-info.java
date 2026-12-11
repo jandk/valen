@@ -5,6 +5,7 @@ module valen.game.eternal {
     requires valen.game.idtech;
     requires valen.middleware.wwise;
 
-    provides be.twofold.valen.core.game.GameFactory
-        with be.twofold.valen.game.eternal.EternalGameFactory;
+    provides be.twofold.valen.core.game.GameFactory with
+        be.twofold.valen.game.eternal.EternalGameFactory,
+        be.twofold.valen.game.eternal.studio.StudioGameFactory;
 }
