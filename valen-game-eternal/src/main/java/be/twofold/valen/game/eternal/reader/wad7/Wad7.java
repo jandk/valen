@@ -11,16 +11,15 @@ public record Wad7(
     List<Wad7Entry> entries
 ) {
     public static Wad7 read(BinaryReader reader) throws IOException {
-        reader.order(ByteOrder.LITTLE_ENDIAN);
+        reader.order(ByteOrder.BIG_ENDIAN);
         var header = Wad7Header.read(reader);
 
-        reader.position(header.tableOffset());
         var entryBytes = reader
             .position(header.tableOffset())
             .readBytes(Math.toIntExact(header.tableSize()));
 
         List<Wad7Entry> entries;
-        try (var entryReader = BinaryReader.wrap(entryBytes)) {
+        try (var entryReader = BinaryReader.wrap(entryBytes).order(ByteOrder.BIG_ENDIAN)) {
             entries = entryReader.readObjects(entryReader.readInt(), Wad7Entry::read);
         }
 
