@@ -1,4 +1,4 @@
-package be.twofold.valen.game.doom.readers;
+package be.twofold.valen.game.idtech.util;
 
 import wtf.reversed.toolbox.io.*;
 

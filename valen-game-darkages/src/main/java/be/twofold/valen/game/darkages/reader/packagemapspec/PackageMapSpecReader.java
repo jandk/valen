@@ -1,5 +1,6 @@
 package be.twofold.valen.game.darkages.reader.packagemapspec;
 
+import be.twofold.valen.game.idtech.util.*;
 import com.google.gson.*;
 
 import java.io.*;
@@ -9,17 +10,7 @@ import java.util.stream.*;
 
 public final class PackageMapSpecReader {
     public static PackageMapSpec read(Path path) throws IOException {
-        try (Reader reader = Files.newBufferedReader(path)) {
-            return read(reader);
-        }
-    }
-
-    private static PackageMapSpec read(Reader reader) {
-        var root = JsonParser
-            .parseReader(reader)
-            .getAsJsonObject();
-
-        return mapSchema(root);
+        return mapSchema(Json.read(path));
     }
 
     private static PackageMapSpec mapSchema(JsonObject root) {

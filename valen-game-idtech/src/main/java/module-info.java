@@ -1,5 +1,5 @@
 module valen.game.idtech {
-    requires com.google.gson;
+    requires transitive com.google.gson;
     requires org.slf4j;
     requires valen.core;
 
@@ -17,4 +17,5 @@ module valen.game.idtech {
     exports be.twofold.valen.game.idtech.reader.mask;
     exports be.twofold.valen.game.idtech.reader.soundcontainer;
     exports be.twofold.valen.game.idtech.reader.soundmetadata;
+    exports be.twofold.valen.game.idtech.util;
 }

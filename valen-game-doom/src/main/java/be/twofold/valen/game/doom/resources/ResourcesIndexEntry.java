@@ -1,6 +1,6 @@
 package be.twofold.valen.game.doom.resources;
 
-import be.twofold.valen.game.doom.readers.*;
+import be.twofold.valen.game.idtech.util.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;

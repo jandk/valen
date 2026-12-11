@@ -5,9 +5,9 @@ import be.twofold.valen.game.eternal.reader.soundcontainer.*;
 import be.twofold.valen.game.eternal.reader.soundmetadata.*;
 import be.twofold.valen.game.idtech.game.*;
 import be.twofold.valen.game.idtech.reader.soundcontainer.*;
+import be.twofold.valen.game.idtech.util.*;
 import be.twofold.valen.middleware.wwise.shared.*;
 import be.twofold.valen.middleware.wwise.wem.*;
-import com.google.gson.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -70,14 +70,13 @@ final class SoundbankIndex {
         return new AssetLoader(Archive.of(assets), new StorageManager(sources, Set.of(), decompressors), READERS);
     }
 
-    @SuppressWarnings("DataFlowIssue")
     private static Map<MediaId, String> loadMediaNames() throws IOException {
-        try (var reader = new InputStreamReader(SoundbankIndex.class.getResourceAsStream("/MediaNames.json"))) {
-            var json = JsonParser.parseReader(reader).getAsJsonObject();
-            return json.entrySet().stream().collect(Collectors.toUnmodifiableMap(
-                e -> MediaId.parse(e.getKey()),
-                e -> AssetPath.of(e.getValue().getAsString()).withoutExtension() + "#" + MediaId.parse(e.getKey())
-            ));
+        try (var in = SoundbankIndex.class.getResourceAsStream("/MediaNames.json")) {
+            return Json.read(in).entrySet().stream()
+                .collect(Collectors.toUnmodifiableMap(
+                    e -> MediaId.parse(e.getKey()),
+                    e -> AssetPath.of(e.getValue().getAsString()).withoutExtension() + "#" + MediaId.parse(e.getKey())
+                ));
         }
     }
 

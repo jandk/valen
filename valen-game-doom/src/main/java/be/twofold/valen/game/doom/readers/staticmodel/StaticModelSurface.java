@@ -1,7 +1,7 @@
 package be.twofold.valen.game.doom.readers.staticmodel;
 
-import be.twofold.valen.game.doom.readers.*;
 import be.twofold.valen.game.doom.readers.common.*;
+import be.twofold.valen.game.idtech.util.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
