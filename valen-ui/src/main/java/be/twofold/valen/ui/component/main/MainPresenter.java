@@ -92,7 +92,7 @@ public final class MainPresenter extends AbstractPresenter<MainView> implements 
     private void gameChanged(Session.LoadedGame game) {
         getView().setCurrentGame(game != null ? game.entry() : null);
         getView().setArchives(game != null
-            ? game.game().archiveNames().stream().sorted().toList()
+            ? game.game().archiveNames().stream().toList()
             : List.of());
     }
 
