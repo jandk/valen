@@ -26,6 +26,7 @@ module valen.core {
     exports be.twofold.valen.core.texture.shader.node;
     exports be.twofold.valen.core.texture.shader.operation;
     exports be.twofold.valen.core.texture.shader;
+    exports be.twofold.valen.core.texture.tga;
     exports be.twofold.valen.core.texture;
     exports be.twofold.valen.core.util.logging;
     exports be.twofold.valen.core.util;

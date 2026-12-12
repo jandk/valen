@@ -1,6 +1,7 @@
 package be.twofold.valen.game.eternal.studio;
 
 import be.twofold.valen.core.game.*;
+import be.twofold.valen.core.texture.tga.*;
 import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.idtech.util.*;
 import wtf.reversed.toolbox.io.*;
@@ -13,7 +14,8 @@ import java.util.*;
 public final class StudioGame implements Game {
     private static final String BASE = "V2 Base Resources";
     private static final String BASE_MAP = "V2 Base Map Resources";
-    private static final List<AssetReader<?, StudioAsset>> ASSET_READERS = List.of(
+    private static final List<AssetReader<?, Asset>> ASSET_READERS = List.of(
+        new TgaReader()
     );
 
     private final Decompressors decompressors;
