@@ -11,12 +11,10 @@ public record StudioAsset(
 ) implements Asset {
     @Override
     public AssetType type() {
-        switch (id.path().extension().toLowerCase(Locale.ROOT)) {
-            case "tga":
-                return AssetType.TEXTURE;
-            default:
-                return AssetType.RAW;
-        }
+        return switch (id.path().extension().toLowerCase(Locale.ROOT)) {
+            case "exr", "tga" -> AssetType.TEXTURE;
+            default -> AssetType.RAW;
+        };
     }
 
     @Override
