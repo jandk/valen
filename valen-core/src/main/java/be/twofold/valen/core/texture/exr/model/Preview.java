@@ -1,5 +1,6 @@
 package be.twofold.valen.core.texture.exr.model;
 
+import be.twofold.valen.core.util.*;
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
@@ -10,7 +11,7 @@ public record Preview(
     int width,
     int height,
     Bytes data
-) {
+) implements Writable {
     public Preview {
         Check.nonNull(data, "data");
     }
@@ -25,5 +26,12 @@ public record Preview(
             height,
             data
         );
+    }
+
+    @Override
+    public void write(BinaryWriter writer) throws IOException {
+        writer.writeInt(width);
+        writer.writeInt(height);
+        writer.writeBytes(data);
     }
 }

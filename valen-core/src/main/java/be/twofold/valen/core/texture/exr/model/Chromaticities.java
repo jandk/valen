@@ -1,5 +1,6 @@
 package be.twofold.valen.core.texture.exr.model;
 
+import be.twofold.valen.core.util.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -13,7 +14,7 @@ public record Chromaticities(
     float blueY,
     float whiteX,
     float whiteY
-) {
+) implements Writable {
     public static Chromaticities read(BinaryReader reader) throws IOException {
         var redX = reader.readFloat();
         var redY = reader.readFloat();
@@ -34,5 +35,17 @@ public record Chromaticities(
             whiteX,
             whiteY
         );
+    }
+
+    @Override
+    public void write(BinaryWriter writer) throws IOException {
+        writer.writeFloat(redX);
+        writer.writeFloat(redY);
+        writer.writeFloat(greenX);
+        writer.writeFloat(greenY);
+        writer.writeFloat(blueX);
+        writer.writeFloat(blueY);
+        writer.writeFloat(whiteX);
+        writer.writeFloat(whiteY);
     }
 }

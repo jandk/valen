@@ -1,11 +1,12 @@
 package be.twofold.valen.core.texture.exr.model;
 
+import be.twofold.valen.core.util.*;
 import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
 import java.io.*;
 
-public enum LineOrder implements ValueEnum<Byte> {
+public enum LineOrder implements ValueEnum<Byte>, Writable {
     INCREASING_Y(0),
     DECREASING_Y(1),
     RANDOM_Y(2),
@@ -24,5 +25,10 @@ public enum LineOrder implements ValueEnum<Byte> {
     @Override
     public Byte value() {
         return value;
+    }
+
+    @Override
+    public void write(BinaryWriter writer) throws IOException {
+        writer.writeByte(value);
     }
 }

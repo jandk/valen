@@ -44,7 +44,8 @@ module valen.core {
         be.twofold.valen.core.audio.decoder.VorbisDecoder;
 
     provides be.twofold.valen.core.export.Exporter with
-        be.twofold.valen.core.export.RawExporter,
         be.twofold.valen.core.audio.export.NativeAudioExporter,
-        be.twofold.valen.core.audio.export.WaveExporter;
+        be.twofold.valen.core.audio.export.WaveExporter,
+        be.twofold.valen.core.export.RawExporter,
+        be.twofold.valen.core.texture.exr.ExrExporter;
 }

@@ -23,4 +23,8 @@ record ExrAttributeType<T>(
         Check.nonNull(type, "type");
         Check.nonNull(clazz, "clazz");
     }
+
+    ExrAttribute of(T value) {
+        return new ExrAttribute(name, type, value);
+    }
 }

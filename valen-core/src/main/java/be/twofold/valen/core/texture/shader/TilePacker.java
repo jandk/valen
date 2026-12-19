@@ -24,6 +24,8 @@ interface TilePacker {
                 (ctx, src) -> packB8G8R8(src, ctx.width, ctx.height, dst, ctx.x, ctx.y, ctx.z);
             case B8G8R8A8_UNORM, B8G8R8A8_SRGB ->
                 (ctx, src) -> packB8G8R8A8(src, ctx.width, ctx.height, dst, ctx.x, ctx.y, ctx.z);
+            case R16G16B16_SFLOAT ->
+                (ctx, src) -> packR16G16B16Sfloat(src, ctx.width, ctx.height, dst, ctx.x, ctx.y, ctx.z);
             case R16G16B16A16_SFLOAT ->
                 (ctx, src) -> packR16G16B16A16Sfloat(src, ctx.width, ctx.height, dst, ctx.x, ctx.y, ctx.z);
             default -> throw new UnsupportedOperationException("No packer for: " + dst.format());
@@ -108,6 +110,19 @@ interface TilePacker {
                 data.set(dstOff + 1, encode(src[srcOff + 1], srgb));
                 data.set(dstOff + 2, encode(src[srcOff/**/], srgb));
                 data.set(dstOff + 3, encode(src[srcOff + 3], false)); // alpha is always linear
+            }
+        }
+    }
+
+    private static void packR16G16B16Sfloat(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dataFrom(dst);
+        for (int row = 0; row < tileH; row++) {
+            int srcOff = row * tileW * 4;
+            int dstOff = dst.offset(dstX, dstY + row, dstZ);
+            for (int col = 0; col < tileW; col++, srcOff += 4, dstOff += 6) {
+                data.setShort(dstOff/**/, Float.floatToFloat16(src[srcOff/**/]));
+                data.setShort(dstOff + 2, Float.floatToFloat16(src[srcOff + 1]));
+                data.setShort(dstOff + 4, Float.floatToFloat16(src[srcOff + 2]));
             }
         }
     }

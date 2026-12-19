@@ -1,5 +1,6 @@
 package be.twofold.valen.core.texture.exr;
 
+import be.twofold.valen.core.util.*;
 import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
@@ -9,7 +10,7 @@ import java.util.*;
 record Exr(
     ExrHeader header,
     List<Long> offsetTable
-) {
+) implements Writable {
     Exr {
         Check.nonNull(header, "header");
         offsetTable = List.copyOf(offsetTable);
@@ -41,5 +42,15 @@ record Exr(
         }
 
         return new Exr(header, offsetTable);
+    }
+
+    @Override
+    public void write(BinaryWriter writer) throws IOException {
+        writer.writeInt(0x0131_2F76);
+        writer.writeInt(0x0000_0002);
+        header.write(writer);
+        for (var offset : offsetTable) {
+            writer.writeLong(offset);
+        }
     }
 }

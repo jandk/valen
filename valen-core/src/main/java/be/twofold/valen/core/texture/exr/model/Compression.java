@@ -1,11 +1,12 @@
 package be.twofold.valen.core.texture.exr.model;
 
+import be.twofold.valen.core.util.*;
 import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
 import java.io.*;
 
-public enum Compression implements ValueEnum<Byte> {
+public enum Compression implements ValueEnum<Byte>, Writable {
     NO_COMPRESSION(0, 1),
     RLE_COMPRESSION(1, 1),
     ZIPS_COMPRESSION(2, 1),
@@ -37,5 +38,10 @@ public enum Compression implements ValueEnum<Byte> {
 
     public int linesPerBlock() {
         return linesPerBlock;
+    }
+
+    @Override
+    public void write(BinaryWriter writer) throws IOException {
+        writer.writeByte(value);
     }
 }

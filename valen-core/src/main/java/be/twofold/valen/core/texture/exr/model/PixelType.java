@@ -1,11 +1,12 @@
 package be.twofold.valen.core.texture.exr.model;
 
+import be.twofold.valen.core.util.*;
 import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
 import java.io.*;
 
-public enum PixelType implements ValueEnum<Integer> {
+public enum PixelType implements ValueEnum<Integer>, Writable {
     UINT(0, 4),
     HALF(1, 2),
     FLOAT(2, 4),
@@ -30,5 +31,10 @@ public enum PixelType implements ValueEnum<Integer> {
 
     public int size() {
         return size;
+    }
+
+    @Override
+    public void write(BinaryWriter writer) throws IOException {
+        writer.writeInt(value);
     }
 }
