@@ -36,7 +36,8 @@ public final class IdTechGeoReader {
             reader.skip(4); // skip normal
 
             Vector3 xyz = readVector3UNorm8Normal(reader).normalize();
-            float w = Float.intBitsToFloat(((reader.readByte() & 0x80) << 24) | 0x3F800000);
+            // "Bitangent sign encoded in the MSB of tangent.w"
+            float w = (reader.readByte() & 0x80) != 0 ? 1.0f : -1.0f;
             new Vector4(xyz, w).toSlice(target, offset);
         };
     }
