@@ -2,6 +2,7 @@ package be.twofold.valen.game.eternal.studio;
 
 import be.twofold.valen.core.game.*;
 import be.twofold.valen.core.texture.exr.*;
+import be.twofold.valen.core.texture.png.*;
 import be.twofold.valen.core.texture.tga.*;
 import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.idtech.util.*;
@@ -17,6 +18,7 @@ public final class StudioGame implements Game {
     private static final String BASE_MAP = "V2 Base Map Resources";
     private static final List<AssetReader<?, Asset>> ASSET_READERS = List.of(
         new ExrReader(),
+        new PngReader(),
         new TgaReader()
     );
 

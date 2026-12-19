@@ -12,7 +12,7 @@ public record StudioAsset(
     @Override
     public AssetType type() {
         return switch (id.path().extension().toLowerCase(Locale.ROOT)) {
-            case "exr", "tga" -> AssetType.TEXTURE;
+            case "exr", "png", "tga" -> AssetType.TEXTURE;
             default -> AssetType.RAW;
         };
     }

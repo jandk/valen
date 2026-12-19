@@ -10,6 +10,8 @@ module valen.core {
 
     requires transitive wtf.reversed.toolbox;
     requires static java.compiler;
+    requires static java.desktop; // PngReader
+
 
     exports be.twofold.valen.core.animation;
     exports be.twofold.valen.core.audio.decoder;
@@ -24,6 +26,7 @@ module valen.core {
     exports be.twofold.valen.core.scene;
     exports be.twofold.valen.core.text;
     exports be.twofold.valen.core.texture.exr;
+    exports be.twofold.valen.core.texture.png;
     exports be.twofold.valen.core.texture.shader.node;
     exports be.twofold.valen.core.texture.shader.operation;
     exports be.twofold.valen.core.texture.shader;
