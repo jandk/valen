@@ -47,7 +47,7 @@ public final class VegetationReader implements AssetReader.Binary<Model, DarkAge
         var bytes = context.open(new DarkAgesStreamLocation(identity, uncompressedSize));
 
         try (var reader = BinaryReader.wrap(bytes)) {
-            return GeometryReader.readStreamedMesh(reader, lodInfos, false);
+            return GeometryReader.readStreamedMeshes8(reader, lodInfos, false);
         }
     }
 }

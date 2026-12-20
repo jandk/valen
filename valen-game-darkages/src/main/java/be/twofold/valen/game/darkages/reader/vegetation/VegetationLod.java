@@ -59,10 +59,4 @@ public record VegetationLod(
             unkFloat2
         );
     }
-
-    @Override
-    public int numFaces() {
-        assert numIndices % 3 == 0;
-        return numIndices / 3;
-    }
 }

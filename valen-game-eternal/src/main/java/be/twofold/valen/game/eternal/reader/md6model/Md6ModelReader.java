@@ -69,7 +69,7 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, EternalAs
             throw new FileNotFoundException("Streamed geometry not found for hash: " + hash);
         }
         try (var reader = BinaryReader.wrap(bytes)) {
-            return GeometryReader.readStreamedMesh(reader, lodInfos, layouts, true);
+            return GeometryReader.readStreamedMeshes7(reader, lodInfos, layouts, true);
         }
     }
 

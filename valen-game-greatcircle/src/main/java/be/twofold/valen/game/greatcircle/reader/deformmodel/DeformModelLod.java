@@ -76,11 +76,6 @@ public record DeformModelLod(
         );
     }
 
-    @Override
-    public int numFaces() {
-        return numIndices / 3;
-    }
-
     public record Entry(
         String name,
         int unknown1,

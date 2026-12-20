@@ -16,7 +16,6 @@ public enum GeometryVertexMask {
     MATERIAL_UV2_SHORT(0x40000000, 4, 2),
     COLOR(0x08, 4),
     MATERIALS(0x010000, 8),
-    // TODO: Check these
     SKINNING_8(0x80, 12),
     SKINNING_1(0x01000000, 0),
     SKINNING_4(0x02000000, 4),

@@ -72,6 +72,6 @@ public final class StaticModelReader implements AssetReader.Binary<Model, DarkAg
 
         var bytes = context.open(new DarkAgesStreamLocation(streamHash, uncompressedSize));
         var reader = BinaryReader.wrap(bytes);
-        return GeometryReader.readStreamedMesh(reader, lods, false);
+        return GeometryReader.readStreamedMeshes8(reader, lods, false);
     }
 }

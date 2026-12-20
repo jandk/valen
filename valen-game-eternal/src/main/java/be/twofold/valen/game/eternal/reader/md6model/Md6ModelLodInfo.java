@@ -43,4 +43,9 @@ public record Md6ModelLodInfo(
             unkFloat2
         );
     }
+
+    @Override
+    public int numIndices() {
+        return numFaces * 3;
+    }
 }

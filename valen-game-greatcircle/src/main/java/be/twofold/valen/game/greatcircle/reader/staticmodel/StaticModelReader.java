@@ -69,6 +69,6 @@ public final class StaticModelReader implements AssetReader.Binary<Model, GreatC
         var uncompressedSize = diskLayout.uncompressedSize();
         var bytes = context.open(new GreatCircleStreamLocation(diskLayout.hash(), uncompressedSize));
         var reader = BinaryReader.wrap(bytes);
-        return GeometryReader.readStreamedMesh(reader, lods, diskLayout.memoryLayouts(), false);
+        return GeometryReader.readStreamedMeshes7(reader, lods, diskLayout.memoryLayouts(), false);
     }
 }

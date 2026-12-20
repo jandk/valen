@@ -80,7 +80,7 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, DarkAgesA
         var bytes = context.open(new DarkAgesStreamLocation(identity, uncompressedSize));
 
         try (var reader = BinaryReader.wrap(bytes)) {
-            var meshes = GeometryReader.readStreamedMesh(reader, lodInfos, true);
+            var meshes = GeometryReader.readStreamedMeshes8(reader, lodInfos, true);
             meshes = meshes.stream()
                 .map(this::mergeJointsAndWeights)
                 .map(this::trimUnusedInfluences)

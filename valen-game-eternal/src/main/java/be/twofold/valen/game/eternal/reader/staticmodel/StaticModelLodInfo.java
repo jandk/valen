@@ -8,7 +8,7 @@ import java.io.*;
 
 public record StaticModelLodInfo(
     int numVertices,
-    int numEdges,
+    int numIndices,
     int vertexMask,
     Vector3 negBounds,
     Vector3 posBounds,
@@ -22,7 +22,7 @@ public record StaticModelLodInfo(
     public static StaticModelLodInfo read(BinaryReader reader) throws IOException {
         reader.expectInt(-2);
         var numVertices = reader.readInt();
-        var numEdges = reader.readInt();
+        var numIndices = reader.readInt();
         var flags = reader.readInt();
         var negBounds = Vector3.read(reader);
         var posBounds = Vector3.read(reader);
@@ -37,7 +37,7 @@ public record StaticModelLodInfo(
 
         return new StaticModelLodInfo(
             numVertices,
-            numEdges,
+            numIndices,
             flags,
             negBounds,
             posBounds,
@@ -48,11 +48,5 @@ public record StaticModelLodInfo(
             unkFloat1,
             unkFloat2
         );
-    }
-
-    @Override
-    public int numFaces() {
-        assert numEdges % 3 == 0;
-        return numEdges / 3;
     }
 }

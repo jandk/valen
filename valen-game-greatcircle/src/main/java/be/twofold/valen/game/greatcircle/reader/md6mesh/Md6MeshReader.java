@@ -67,7 +67,7 @@ public final class Md6MeshReader implements AssetReader.Binary<Model, GreatCircl
         var identity = (hash << 4) | lod;
         var bytes = context.open(new GreatCircleStreamLocation(identity, uncompressedSize));
         try (var reader = BinaryReader.wrap(bytes)) {
-            var meshes = GeometryReader.readStreamedMesh(reader, lodInfos, layouts, true);
+            var meshes = GeometryReader.readStreamedMeshes7(reader, lodInfos, layouts, true);
             var allBlendShapes = BlendShapeReader.readBlendShapes(reader, lodInfos, layouts);
 
             var newMeshes = new ArrayList<Mesh>(meshes.size());

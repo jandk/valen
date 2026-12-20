@@ -57,7 +57,7 @@ public final class DeformModelReader implements AssetReader.Binary<Model, GreatC
         var identity = (hash << 4) | lod;
         var bytes = context.open(new GreatCircleStreamLocation(identity, uncompressedSize));
         try (var reader = BinaryReader.wrap(bytes)) {
-            return GeometryReader.readStreamedMesh(reader, lodInfos, layouts, true);
+            return GeometryReader.readStreamedMeshes7(reader, lodInfos, layouts, true);
         }
     }
 
