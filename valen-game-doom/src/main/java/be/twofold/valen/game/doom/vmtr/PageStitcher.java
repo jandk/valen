@@ -98,8 +98,8 @@ public final class PageStitcher {
         }
 
         var usable = Mega2Grid.TILE_USABLE;
-        Surface.copy(
-            tile, Mega2Grid.TILE_BORDER, Mega2Grid.TILE_BORDER,
+        tile.copyTo(
+            Mega2Grid.TILE_BORDER, Mega2Grid.TILE_BORDER,
             target, x * usable, y * usable,
             Math.min(usable, (rect.width() >> level) - x * usable),
             Math.min(usable, (rect.height() >> level) - y * usable)

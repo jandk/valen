@@ -34,11 +34,12 @@ public record Surface(
         return format.surfaceSize(width, height, slice);
     }
 
-    public static void copy(
-        Surface src, int srcX, int srcY,
+    public void copyTo(
+        int srcX, int srcY,
         Surface dst, int dstX, int dstY,
         int width, int height
     ) {
+        var src = this;
         copyCheck(src, srcX, srcY, width, height);
         copyCheck(dst, dstX, dstY, width, height);
         Check.argument(src.format == dst.format, "format mismatch");
