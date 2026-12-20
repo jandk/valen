@@ -48,8 +48,10 @@ public final class DdsExporter extends TextureExporter {
     protected void doExport(Texture texture, BinaryWriter writer) throws IOException {
         writer.order(ByteOrder.LITTLE_ENDIAN);
         createHeader(texture).writeTo(writer);
-        for (var surface : texture.surfaces()) {
-            writer.writeBytes(surface.data());
+        for (var mips : texture.layers()) {
+            for (var surface : mips) {
+                writer.writeBytes(surface.data());
+            }
         }
     }
 
@@ -70,7 +72,7 @@ public final class DdsExporter extends TextureExporter {
             }
         }
 
-        int pitchOrLinearSize = computePitchOrLinearSize(texture.width(), texture.height(), texture.depthOrLayers(), format);
+        int pitchOrLinearSize = computePitchOrLinearSize(texture.width(), texture.height(), texture.depth(), format);
         flags |= format.isCompressed() ? DdsHeader.DDSD_LINEARSIZE : DdsHeader.DDSD_PITCH;
 
         var pixelFormat = createPixelFormat();
@@ -83,7 +85,7 @@ public final class DdsExporter extends TextureExporter {
                 flags |= DdsHeader.DDSD_DEPTH;
                 caps1 |= DdsHeader.DDSCAPS_COMPLEX;
                 caps2 |= DdsHeader.DDSCAPS2_VOLUME;
-                depth = texture.depthOrLayers();
+                depth = texture.depth();
             }
             case CUBE_MAP -> {
                 caps1 |= DdsHeader.DDSCAPS_COMPLEX;
@@ -139,17 +141,16 @@ public final class DdsExporter extends TextureExporter {
     }
 
     private DdsHeaderDxt10 createHeaderDxt10(Texture texture, DxgiFormat format) {
-        var dimension = switch (texture.kind()) {
-            case TEXTURE_1D -> DdsHeaderDxt10.DDS_DIMENSION_TEXTURE1D;
-            case TEXTURE_2D, CUBE_MAP -> DdsHeaderDxt10.DDS_DIMENSION_TEXTURE2D;
-            case TEXTURE_3D -> DdsHeaderDxt10.DDS_DIMENSION_TEXTURE3D;
-        };
-        var miscFlag = texture.kind() == TextureKind.CUBE_MAP ? DdsHeaderDxt10.DDS_RESOURCE_MISC_TEXTURECUBE : 0;
-        var arraySize = switch (texture.kind()) {
-            case TEXTURE_1D, TEXTURE_2D -> texture.depthOrLayers();
-            case TEXTURE_3D -> 1;
-            case CUBE_MAP -> texture.depthOrLayers() / 6;
-        };
+        var dimension = texture.kind() == TextureKind.TEXTURE_3D
+            ? DdsHeaderDxt10.DDS_DIMENSION_TEXTURE3D
+            : DdsHeaderDxt10.DDS_DIMENSION_TEXTURE2D;
+        var miscFlag = texture.kind() == TextureKind.CUBE_MAP
+            ? DdsHeaderDxt10.DDS_RESOURCE_MISC_TEXTURECUBE
+            : 0;
+        var arraySize = texture.kind() == TextureKind.TEXTURE_2D
+            ? texture.layerCount()
+            : 1;
+
         return new DdsHeaderDxt10(
             format.getCode(),
             dimension,

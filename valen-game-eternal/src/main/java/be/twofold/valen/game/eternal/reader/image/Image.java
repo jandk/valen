@@ -1,5 +1,6 @@
 package be.twofold.valen.game.eternal.reader.image;
 
+import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -7,15 +8,19 @@ import java.util.*;
 
 public record Image(
     ImageHeader header,
-    List<ImageMipInfo> mipInfos
+    List<ImageMipInfo> mipInfos,
+    Bytes[] mipData
 ) {
     public static Image read(BinaryReader reader) throws IOException {
         var header = ImageHeader.read(reader);
         var mipInfos = reader.readObjects(header.totalMipCount(), ImageMipInfo::read);
 
-        return new Image(
-            header,
-            mipInfos
-        );
+        var mipData = new Bytes[mipInfos.size()];
+        for (int i = header.numStreamedMips(); i < header.totalMipCount(); i++) {
+            mipData[i] = reader.readBytes(mipInfos.get(i).decompressedSize());
+        }
+
+        reader.expectEnd();
+        return new Image(header, mipInfos, mipData);
     }
 }

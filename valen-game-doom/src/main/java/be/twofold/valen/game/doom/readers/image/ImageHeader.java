@@ -20,7 +20,7 @@ public record ImageHeader(
 ) {
     public static ImageHeader read(BinaryReader reader) throws IOException {
         var timestamp = Instant.ofEpochSecond(reader.readInt());
-        reader.expectInt(0x074D_4942);
+        reader.expectInt(0x074D_4942); // headerMagic: "BIM" + version 7
         var type = TextureType.read(reader);
         var width = reader.readInt();
         var height = reader.readInt();
@@ -30,7 +30,7 @@ public record ImageHeader(
         var format = toTextureFormat(reader.readInt());
         var filter = reader.readInt();
         var repeat = reader.readInt();
-        reader.expectZeros(1);
+        reader.expectZeros(1); // read and discarded by the engine
 
         return new ImageHeader(
             timestamp,
@@ -63,10 +63,9 @@ public record ImageHeader(
     }
 
     int totalMipCount() {
-        var faces = switch (type) {
-            case TT_2D, TT_3D -> 1;
-            case TT_CUBIC -> 6;
+        return switch (type) {
+            case TT_2D, TT_3D -> mipCount;
+            case TT_CUBIC -> mipCount * 6;
         };
-        return mipCount * faces;
     }
 }

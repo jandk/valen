@@ -8,6 +8,7 @@ import be.twofold.valen.game.darkages.*;
 import be.twofold.valen.game.darkages.reader.*;
 import be.twofold.valen.game.idtech.game.*;
 import be.twofold.valen.game.idtech.reader.image.*;
+import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -28,8 +29,26 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
 
     @Override
     public Texture read(BinaryReader reader, DarkAgesAsset asset, LoadingContext context) throws IOException {
-        var image = read(reader, asset.hash(), context);
-        return map(image);
+        var image = Image.read(reader);
+        var header = image.header();
+        var streamed = readStreamed(image, asset.hash(), context);
+
+        var format = header.textureFormat().toImageFormat();
+        var cubeMap = header.textureType() == TextureType.TT_CUBIC;
+        var faces = cubeMap ? 6 : 1;
+
+        var builder = Texture.builder()
+            .cubeMap(cubeMap)
+            .decorator(ShaderNode.scaleAndBias(header.albedoSpecularScale(), header.albedoSpecularBias()));
+
+        for (var i = 0; i < header.totalMipCount(); i++) {
+            var info = image.mipInfos().get(i);
+            var data = i < streamed.size() ? streamed.get(i) : image.mipData()[i];
+            if (data != null) {
+                builder.add(i % faces, new Surface(format, info.mipPixelWidth(), info.mipPixelHeight(), info.mipPixelDepth(), data));
+            }
+        }
+        return builder.build();
     }
 
     @Override
@@ -40,91 +59,39 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
         }
     }
 
-    public Image read(BinaryReader reader, long hash, LoadingContext context) throws IOException {
-        var image = Image.read(reader);
-        reader.expectEnd();
-
-        if (readStreams) {
-            /*
-             * Not entirely sure, but it seems to work, so I'm calling it the "single stream" format
-             * Specified by a boolean at offset 0x38 in the header. Could mean something else though...
-             * What is also strange is that the "single stream" format is used only for light probes.
-             */
-            if (image.header().singleStream()) {
-                readSingleStream(image, hash, context);
-            } else {
-                readMultiStream(image, hash, context);
-            }
+    private List<Bytes> readStreamed(Image image, long hash, LoadingContext context) throws IOException {
+        if (!readStreams) {
+            return List.of();
         }
 
-        return image;
+        return image.header().singleStream()
+            ? readSingleStream(image, hash, context)
+            : readMultiStream(image, hash, context);
     }
 
-    private void readSingleStream(Image image, long hash, LoadingContext context) throws IOException {
+    private List<Bytes> readSingleStream(Image image, long hash, LoadingContext context) throws IOException {
         var lastMip = image.mipInfos().getLast();
         var uncompressedSize = lastMip.cumulativeSizeStreamDB() + lastMip.decompressedSize();
         var streamId = Hash.hash(hash, 0, 0);
         var bytes = context.open(new DarkAgesStreamLocation(streamId, uncompressedSize));
         try (var mipSource = BinaryReader.wrap(bytes)) {
+            var mips = new ArrayList<Bytes>();
             for (var i = 0; i < image.header().totalMipCount(); i++) {
-                image.mipData()[i] = mipSource.readBytes(image.mipInfos().get(i).decompressedSize());
+                mips.add(mipSource.readBytes(image.mipInfos().get(i).decompressedSize()));
             }
+            return mips;
         }
     }
 
-    private void readMultiStream(Image image, long hash, LoadingContext context) throws IOException {
-        for (var i = 0; i < image.header().startMip(); i++) {
+    private List<Bytes> readMultiStream(Image image, long hash, LoadingContext context) throws IOException {
+        var mips = new ArrayList<Bytes>();
+        for (var i = 0; i < image.header().numStreamedMips(); i++) {
             var mipInfo = image.mipInfos().get(i);
-            var mipStreamId = image.header().streamDBMipCount() - mipInfo.mipLevel() - 1;
+            var mipStreamId = image.header().numStreamedMips() - mipInfo.mipLevel() - 1;
             var mipHash = Hash.hash(hash, mipStreamId, 0);
             var mip = context.open(new DarkAgesStreamLocation(mipHash, mipInfo.decompressedSize()));
-            image.mipData()[i] = mip.length() > 0 ? mip : null;
+            mips.add(mip.length() > 0 ? mip : null);
         }
-    }
-
-    private Texture map(Image image) {
-        var minMip = image.minMip();
-        var kind = switch (image.header().textureType()) {
-            case TT_2D -> TextureKind.TEXTURE_2D;
-            case TT_3D -> TextureKind.TEXTURE_3D;
-            case TT_CUBIC -> TextureKind.CUBE_MAP;
-        };
-        var format = image.header().textureFormat().toImageFormat();
-        var width = minMip < 0 ? image.header().pixelWidth() : image.mipInfos().get(minMip).mipPixelWidth();
-        var height = minMip < 0 ? image.header().pixelHeight() : image.mipInfos().get(minMip).mipPixelHeight();
-        var depth = minMip < 0 ? image.header().depth() : image.mipInfos().get(minMip).mipPixelDepth();
-        var depthOrLayers = switch (image.header().textureType()) {
-            case TT_2D -> 1;
-            case TT_3D -> depth;
-            case TT_CUBIC -> 6;
-        };
-        var surfaces = convertMipMaps(image, format);
-
-        var scale = image.header().albedoSpecularScale();
-        var bias = image.header().albedoSpecularBias();
-        var scaleAndBias = ShaderNode.scaleAndBias(scale, bias);
-
-        return new Texture(format, kind, width, height, depthOrLayers, surfaces, scaleAndBias);
-    }
-
-    private List<Surface> convertMipMaps(Image image, be.twofold.valen.core.texture.TextureFormat format) {
-        var faces = image.header().textureType() == TextureType.TT_CUBIC ? 6 : 1;
-        var mipCount = image.mipInfos().size() / faces;
-        var minMip = image.minMip() < 0 ? mipCount : image.minMip();
-
-        var surfaces = new ArrayList<Surface>();
-        for (var face = 0; face < faces; face++) {
-            for (var mip = minMip; mip < mipCount; mip++) {
-                var mipIndex = mip * faces + face;
-                surfaces.add(new Surface(
-                    format,
-                    image.mipInfos().get(mipIndex).mipPixelWidth(),
-                    image.mipInfos().get(mipIndex).mipPixelHeight(),
-                    image.mipInfos().get(mipIndex).mipPixelDepth(),
-                    image.mipData()[mipIndex]
-                ));
-            }
-        }
-        return List.copyOf(surfaces);
+        return mips;
     }
 }

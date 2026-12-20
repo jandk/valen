@@ -23,7 +23,7 @@ public abstract class TextureExporter implements Exporter<Texture> {
     @Override
     public void export(Texture texture, BinaryWriter writer) throws IOException {
         if (!useMips) {
-            texture = texture.firstOnly();
+            texture = texture.firstSliceOnly();
         }
 
         var chosenFormat = chooseFormat(texture.format());

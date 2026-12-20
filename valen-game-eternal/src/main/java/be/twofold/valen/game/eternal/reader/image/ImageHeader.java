@@ -16,17 +16,21 @@ public record ImageHeader(
     int unknown,
     float albedoSpecularBias,
     float albedoSpecularScale,
+    boolean environment,
     TextureFormat textureFormat,
+    short atlasPadding,
     boolean streamed,
     boolean singleStream,
     boolean noMips,
     boolean fftBloom,
-    int streamDbMipCount
+    int numStreamedMips,
+    int minMip
 ) {
     public static ImageHeader read(BinaryReader reader) throws IOException {
-        reader.expectByte((byte) 0x42); // magic0
-        reader.expectByte((byte) 0x49); // magic1
-        reader.expectByte((byte) 0x4D); // magic2
+        // headerMagic: "BIM" + version
+        reader.expectByte((byte) 'B');
+        reader.expectByte((byte) 'I');
+        reader.expectByte((byte) 'M');
         var version = reader.readByte();
         var textureType = TextureType.read(reader);
         var textureMaterialKind = TextureMaterialKind.read(reader);
@@ -37,16 +41,19 @@ public record ImageHeader(
         var unknown = reader.readInt();
         var albedoSpecularBias = reader.readFloat();
         var albedoSpecularScale = reader.readFloat();
-        reader.expectByte((byte) 0x0); // environment
+        var environment = reader.readBool(BoolFormat.BYTE);
         var textureFormat = toTextureFormat(reader.readInt());
-        reader.expectInt(0x7); // always7
-        reader.expectInt(0x0); // padding
-        reader.expectShort((short) 0x0); // atlasPadding
+        reader.expectInt(7); // filter: TF_DEFAULT, discarded by the engine
+        reader.expectInt(0); // repeat: TR_REPEAT, discarded by the engine
+        var atlasPadding = reader.readShort();
         var streamed = reader.readBool(BoolFormat.BYTE);
         var singleStream = reader.readBool(BoolFormat.BYTE);
         var noMips = reader.readBool(BoolFormat.BYTE);
         var fftBloom = reader.readBool(BoolFormat.BYTE);
-        var streamDbMipCount = reader.readInt();
+
+        var streamedMips = reader.readInt();
+        var numStreamedMips = textureType == TextureType.TT_2D ? streamedMips & 0xF : streamedMips & 0xFFFF;
+        var minMip = textureType == TextureType.TT_2D ? streamedMips >>> 4 : (streamedMips >>> 16) & 0xF;
 
         return new ImageHeader(
             version,
@@ -59,30 +66,18 @@ public record ImageHeader(
             unknown,
             albedoSpecularBias,
             albedoSpecularScale,
+            environment,
             textureFormat,
+            atlasPadding,
             streamed,
             singleStream,
             noMips,
             fftBloom,
-            streamDbMipCount
+            numStreamedMips,
+            minMip
         );
     }
 
-    int streamedMipCount() {
-        int mask = switch (textureType) {
-            case TT_2D -> 0x0F;
-            case TT_3D, TT_CUBIC -> 0xFFFF;
-        };
-        return streamDbMipCount & mask;
-    }
-
-    int totalMipCount() {
-        var faces = switch (textureType) {
-            case TT_2D, TT_3D -> 1;
-            case TT_CUBIC -> 6;
-        };
-        return mipCount * faces;
-    }
 
     private static TextureFormat toTextureFormat(int value) {
         return switch (value) {
@@ -142,7 +137,14 @@ public record ImageHeader(
             case 53 -> TextureFormat.FMT_DEPTH32F;
             case 54 -> TextureFormat.FMT_BC1_ZERO_ALPHA;
             case 55 -> TextureFormat.FMT_R8_UINT;
-            default -> throw new UnsupportedOperationException("Unsupported texture format value " + value);
+            default -> throw new UnsupportedOperationException("Unsupported texture textureFormat value " + value);
+        };
+    }
+
+    int totalMipCount() {
+        return switch (textureType) {
+            case TT_2D, TT_3D -> mipCount;
+            case TT_CUBIC -> mipCount * 6;
         };
     }
 }

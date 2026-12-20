@@ -95,7 +95,7 @@ public final class PngExporter extends TextureExporter {
     protected void doExport(Texture texture, BinaryWriter writer) throws IOException {
         var format = mapPngFormat(texture);
 
-        var data = texture.surfaces().getFirst().data().toArray();
+        var data = texture.first().data().toArray();
         if (format.bitDepth() == 16) {
             for (int i = 0; i < data.length; i += 2) {
                 var tmp = data[i];

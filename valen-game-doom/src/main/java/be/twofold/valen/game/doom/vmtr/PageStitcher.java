@@ -38,7 +38,7 @@ public final class PageStitcher {
         if (layer != VmtrLayer.COLORMASK && layer != VmtrLayer.COVER) {
             throw new IOException("No level holds the " + layer + " layer of " + entry.name());
         }
-        return Texture.fromSurface(Surface.create(rect.width(), rect.height(), 1, layer.format()));
+        return Texture.of(Surface.create(rect.width(), rect.height(), 1, layer.format()));
     }
 
     private OptionalInt finestLevel(Rect rect, VmtrLayer layer) throws IOException {
@@ -76,7 +76,7 @@ public final class PageStitcher {
         } catch (UncheckedIOException e) {
             throw e.getCause();
         }
-        return Texture.fromSurface(target);
+        return Texture.of(target);
     }
 
     private void copyTile(Rect rect, VmtrLayer layer, int level, int index, Surface target) {

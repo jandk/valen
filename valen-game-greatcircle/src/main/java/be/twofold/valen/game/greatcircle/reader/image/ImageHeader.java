@@ -6,7 +6,7 @@ import wtf.reversed.toolbox.io.*;
 import java.io.*;
 
 public record ImageHeader(
-    int magic,
+    byte version,
     TextureType type,
     TextureMaterialKind kind,
     int width,
@@ -17,46 +17,52 @@ public record ImageHeader(
     int unknown1,
     float bias,
     float scale,
+    boolean environment,
     TextureFormat textureFormat,
+    short atlasPadding,
     boolean streamed,
     boolean singleStream,
     boolean noMips,
     boolean fftBloom,
+    int minMip,
     int startMip,
     int streamedSize,
     boolean unknown
 ) {
     public static ImageHeader read(BinaryReader reader) throws IOException {
-        var magic = reader.readInt();
-        if (magic != 0x1F4D4942 && magic != 0x1E4D4942 && magic != 0x1D4D4942) {
-            throw new IOException("Invalid magic number: " + magic);
+        // headerMagic: "BIM" + version
+        reader.expectByte((byte) 'B');
+        reader.expectByte((byte) 'I');
+        reader.expectByte((byte) 'M');
+        var version = reader.readByte();
+        if (version < 29 || version > 31) {
+            throw new IOException("Unsupported image version: " + version);
         }
-        var version = magic >>> 24;
 
         var type = TextureType.read(reader);
         var kind = TextureMaterialKind.read(reader);
         var width = reader.readInt();
         var height = reader.readInt();
         var depth = reader.readInt();
-        var count = version < 31 ? 1 : reader.readInt();
+        var count = version >= 31 ? reader.readInt() : 1;
         var mipCount = reader.readInt();
         var unknown1 = reader.readInt();
         var bias = reader.readFloat();
         var scale = reader.readFloat();
-        reader.expectByte((byte) 0);
+        var environment = reader.readBool(BoolFormat.BYTE);
         var textureFormat = toTextureFormat(reader.readInt());
-        reader.expectShort((short) 0);
+        var atlasPadding = reader.readShort();
         var streamed = reader.readBool(BoolFormat.BYTE);
         var singleStream = reader.readBool(BoolFormat.BYTE);
         var noMips = reader.readBool(BoolFormat.BYTE);
         var fftBloom = reader.readBool(BoolFormat.BYTE);
-        reader.expectInt(0);
+        var minMip = reader.readInt();
         var startMip = reader.readInt();
-        var streamedSize = reader.readInt();
+        var streamedSize = reader.readInt(); // ignored
         var unknown = reader.readBool(BoolFormat.BYTE);
 
         return new ImageHeader(
-            magic,
+            version,
             type,
             kind,
             width,
@@ -67,11 +73,14 @@ public record ImageHeader(
             unknown1,
             bias,
             scale,
+            environment,
             textureFormat,
+            atlasPadding,
             streamed,
             singleStream,
             noMips,
             fftBloom,
+            minMip,
             startMip,
             streamedSize,
             unknown
@@ -142,7 +151,15 @@ public record ImageHeader(
             case 58 -> TextureFormat.FMT_RG32_UINT;
             case 59 -> TextureFormat.FMT_STENCIL;
             case 60 -> TextureFormat.FMT_RGBA8_SNORM;
-            default -> throw new UnsupportedOperationException("Unsupported texture format value " + value);
+            default -> throw new UnsupportedOperationException("Unsupported texture textureFormat value " + value);
+        };
+    }
+
+    int totalMipCount() {
+        var count = mipCount * Math.max(this.count, 1);
+        return switch (type) {
+            case TT_2D, TT_3D -> count;
+            case TT_CUBIC -> count * 6;
         };
     }
 }

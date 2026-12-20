@@ -6,40 +6,22 @@ import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
 import java.util.*;
-import java.util.stream.*;
 
 public record Image(
     ImageHeader header,
-    List<ImageSlice> sliceInfos,
-    Bytes[] slices
+    List<ImageSlice> mipInfos,
+    Bytes[] mipData
 ) {
     public static Image read(BinaryReader reader) throws IOException {
         var header = ImageHeader.read(reader);
 
-        var numSlices = header.mipCount() * Math.max(header.count(), 1);
-        if (header.type() == TextureType.TT_CUBIC) {
-            numSlices *= 6;
-        }
-
-        var slices = new Bytes[numSlices];
-        var sliceInfos = reader.readObjects(numSlices, ImageSlice::read);
-        for (int i = header.startMip(); i < sliceInfos.size(); i++) {
-            slices[i] = reader.readBytes(sliceInfos.get(i).size());
+        var mipInfos = reader.readObjects(header.totalMipCount(), ImageSlice::read);
+        var mipData = new Bytes[mipInfos.size()];
+        for (var i = header.startMip(); i < mipInfos.size(); i++) {
+            mipData[i] = reader.readBytes(mipInfos.get(i).size());
         }
 
         reader.expectEnd();
-
-        return new Image(
-            header,
-            sliceInfos,
-            slices
-        );
-    }
-
-    public int minMip() {
-        return IntStream.range(0, slices.length)
-            .filter(i -> slices[i] != null)
-            .findFirst()
-            .orElse(-1);
+        return new Image(header, mipInfos, mipData);
     }
 }

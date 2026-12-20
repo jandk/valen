@@ -34,6 +34,11 @@ public record Surface(
         return format.surfaceSize(width, height, slice);
     }
 
+    public Surface slice(int z) {
+        var size = format.surfaceSize(width, height, 1);
+        return new Surface(format, width, height, 1, data.slice(sliceOffset(z), size));
+    }
+
     public void copyTo(
         int srcX, int srcY,
         Surface dst, int dstX, int dstY,

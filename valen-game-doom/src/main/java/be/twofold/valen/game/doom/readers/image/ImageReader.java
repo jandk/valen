@@ -29,33 +29,31 @@ public final class ImageReader implements AssetReader.Binary<Texture, DoomAsset>
     @Override
     public Texture read(BinaryReader reader, DoomAsset asset, LoadingContext context) throws IOException {
         var image = Image.read(reader);
+        var header = image.header();
 
-        var format = image.header().format().toImageFormat();
-        var surfaces = new Surface[image.mips().size()];
-        var numFaces = image.header().type() == TextureType.TT_CUBIC ? 6 : 1;
-        for (int mip = 0, i = 0; mip < image.header().mipCount(); mip++) {
-            for (int face = 0; face < numFaces; face++, i++) {
-                var current = image.mips().get(i);
-                surfaces[face * image.header().mipCount() + mip] = new Surface(format, current.width(), current.height(), 1, current.data());
+        var format = header.format().toImageFormat();
+        var cubeMap = header.type() == TextureType.TT_CUBIC;
+        int faces = cubeMap ? 6 : 1;
+
+        var builder = Texture.builder()
+            .cubeMap(cubeMap)
+            .decorator(convertYCoCg(asset.id().name()));
+
+        for (int mip = 0, i = 0; mip < header.mipCount(); mip++) {
+            for (var face = 0; face < faces; face++, i++) {
+                var imageMip = image.mips().get(i);
+                builder.add(face, new Surface(format, imageMip.width(), imageMip.height(), 1, imageMip.data()));
             }
         }
 
-        return new Texture(
-            format,
-            numFaces == 1 ? TextureKind.TEXTURE_2D : TextureKind.CUBE_MAP,
-            image.header().width(),
-            image.header().height(),
-            numFaces,
-            List.of(surfaces),
-            convertYCoCg(asset.id().name())
-        );
+        return builder.build();
     }
 
     private static UnaryOperator<ShaderNode> convertYCoCg(String name) {
         if (name.startsWith("generated/swf/")) {
             // SWF images: Co A Cg Y
             return node -> {
-                ShaderNode swizzled = ShaderNode.merge(builder -> builder
+                var swizzled = ShaderNode.merge(builder -> builder
                     .channel(Channel.ALPHA, node, Channel.RED)
                     .channel(Channel.RED, node, Channel.GREEN)
                     .channel(Channel.BLUE, node, Channel.BLUE)
@@ -66,7 +64,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, DoomAsset>
         if (name.contains("$ycocgdxt5")) {
             // "YCoCg-DXT5": Co Cg S Y
             return node -> {
-                ShaderNode swizzled = ShaderNode.merge(builder -> builder
+                var swizzled = ShaderNode.merge(builder -> builder
                     .channel(Channel.ALPHA, node, Channel.RED)
                     .channel(Channel.RED, node, Channel.GREEN)
                     .channel(Channel.GREEN, node, Channel.BLUE)

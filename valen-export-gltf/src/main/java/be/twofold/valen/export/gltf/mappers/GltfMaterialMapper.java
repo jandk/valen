@@ -155,9 +155,9 @@ public final class GltfMaterialMapper {
 
         var surface = Shader
             .of(metalRough, TextureFormat.R8G8B8_UNORM)
-            .execute(smoothness.bind(texture.surfaces().getFirst()));
+            .execute(smoothness.bind(texture.first()));
 
-        return Texture.fromSurface(surface);
+        return Texture.of(surface);
     }
 
     private TextureInfoSchema textureSchema(TextureID textureID) {
