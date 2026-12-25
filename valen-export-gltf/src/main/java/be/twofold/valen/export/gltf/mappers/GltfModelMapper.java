@@ -36,9 +36,6 @@ public abstract class GltfModelMapper {
             materialID = materialMapper.map(mesh.material().get());
         }
 
-        // Have to fix up the joints and weights first
-        fixJointsAndWeights(mesh);
-
         var attributes = buildAttributes(mesh);
 
         var indices = buildAccessor(mesh.indices());
@@ -65,7 +62,8 @@ public abstract class GltfModelMapper {
                     attributes.put("TANGENT", buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC4, false));
                 case Semantic.TexCoord(int set) ->
                     attributes.put("TEXCOORD_" + set, buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC2, false));
-                case Semantic.Joints ignored -> splitJoints((Shorts) buffer.array(), mesh.maxInfluence(), attributes);
+                case Semantic.Joints ignored ->
+                    splitJoints((Shorts) buffer.array(), mesh.weights().orElse(null), mesh.maxInfluence(), attributes);
                 case Semantic.Weights ignored -> splitWeights((Floats) buffer.array(), mesh.maxInfluence(), attributes);
                 case Semantic.Custom(String name) -> {
                     var sanitizedName = "_" + name.toUpperCase(Locale.ROOT);
@@ -115,28 +113,30 @@ public abstract class GltfModelMapper {
         }
     }
 
-    private void splitJoints(Shorts shorts, int maxInfluence, Map<String, AccessorID> attributes) {
-        int numBuffers = (maxInfluence + 3) / 4;
-        int numVertices = shorts.length() / maxInfluence;
+    private void splitJoints(Shorts joints, Floats weights, int maxInfluence, Map<String, AccessorID> attributes) {
+        int numBuffers = Math.ceilDiv(maxInfluence, 4);
+        int numVertices = joints.length() / maxInfluence;
 
         for (int b = 0; b < numBuffers; b++) {
             var offset = b * 4;
             var values = Math.min(4, maxInfluence - offset);
-            var joints = Shorts.Mutable.allocate(numVertices * 4);
-            for (int i = offset, o = 0; i < shorts.length(); i += maxInfluence, o += 4) {
+            var result = Shorts.Mutable.allocate(numVertices * 4);
+            for (int i = offset, o = 0; i < joints.length(); i += maxInfluence, o += 4) {
                 for (int j = 0; j < values; j++) {
-                    joints.set(o + j, shorts.get(i + j));
+                    // glTF is mad when the joint isn't 0 when the weight is
+                    var unused = weights != null && weights.get(i + j) == 0;
+                    result.set(o + j, unused ? 0 : joints.get(i + j));
                 }
                 for (int j = values; j < 4; j++) {
-                    joints.set(o + j, (short) 0);
+                    result.set(o + j, (short) 0);
                 }
             }
-            attributes.put("JOINTS_" + b, buildAccessor(joints, AccessorComponentType.UNSIGNED_SHORT, AccessorType.VEC4, false));
+            attributes.put("JOINTS_" + b, buildAccessor(result, AccessorComponentType.UNSIGNED_SHORT, AccessorType.VEC4, false));
         }
     }
 
     private void splitWeights(Floats floats, int maxInfluence, Map<String, AccessorID> attributes) {
-        int numBuffers = (maxInfluence + 3) / 4;
+        int numBuffers = Math.ceilDiv(maxInfluence, 4);
         int numVertices = floats.length() / maxInfluence;
 
         for (int b = 0; b < numBuffers; b++) {
@@ -231,16 +231,5 @@ public abstract class GltfModelMapper {
             builder.add(floats.get(i), floats.get(i + 1), floats.get(i + 2));
         }
         return builder.build();
-    }
-
-    private void fixJointsAndWeights(Mesh mesh) {
-        mesh.joints().map(Shorts.Mutable.class::cast).ifPresent(joints ->
-            mesh.weights().map(Floats.Mutable.class::cast).ifPresent(weights -> {
-                for (var i = 0; i < joints.length(); i++) {
-                    if (weights.get(i) == 0) {
-                        joints.set(i, (short) 0);
-                    }
-                }
-            }));
     }
 }

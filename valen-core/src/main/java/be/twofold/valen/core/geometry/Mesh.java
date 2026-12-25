@@ -5,6 +5,7 @@ import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.util.*;
 
 import java.util.*;
+import java.util.function.*;
 
 @SuppressWarnings("OptionalUsedAsFieldOrParameterType")
 public record Mesh(
@@ -93,6 +94,19 @@ public record Mesh(
             }
         });
         return Collections.unmodifiableMap(result);
+    }
+
+    public Mesh mapJoints(IntUnaryOperator mapper) {
+        var joints = joints().orElse(Shorts.empty());
+        if (joints.isEmpty()) {
+            return this;
+        }
+
+        var result = Shorts.allocate(joints.length());
+        for (int i = 0; i < joints.length(); i++) {
+            result.set(i, (short) mapper.applyAsInt(joints.getUnsigned(i)));
+        }
+        return toBuilder().joints(result.asReadOnly()).build();
     }
 
     private <T extends Slice> Optional<T> attribute(Semantic semantic, Class<T> type) {

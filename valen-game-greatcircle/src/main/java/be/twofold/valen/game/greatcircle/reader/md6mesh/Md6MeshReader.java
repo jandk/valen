@@ -6,7 +6,6 @@ import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.greatcircle.*;
 import be.twofold.valen.game.idtech.game.*;
 import be.twofold.valen.game.idtech.geometry.*;
-import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -49,8 +48,7 @@ public final class Md6MeshReader implements AssetReader.Binary<Model, GreatCircl
 
     private List<Mesh> readMeshes(Md6Mesh md6, long hash, int boneCount, LoadingContext context) throws IOException {
         var meshes = readStreamedGeometry(md6, 0, hash, context);
-        fixJointIndices(md6, meshes, boneCount);
-        return meshes;
+        return fixJointIndices(md6, meshes, boneCount);
     }
 
     private List<Mesh> readStreamedGeometry(Md6Mesh md6, int lod, long hash, LoadingContext context) throws IOException {
@@ -83,7 +81,7 @@ public final class Md6MeshReader implements AssetReader.Binary<Model, GreatCircl
         }
     }
 
-    private void fixJointIndices(Md6Mesh md6, List<Mesh> meshes, int boneCount) {
+    private List<Mesh> fixJointIndices(Md6Mesh md6, List<Mesh> meshes, int boneCount) {
         var jointRemap = md6.boneInfo().jointRemap();
 
         // This lookup table is in reverse... Nice
@@ -92,20 +90,16 @@ public final class Md6MeshReader implements AssetReader.Binary<Model, GreatCircl
             lookup[jointRemap.getUnsigned(i)] = i;
         }
 
+        var result = new ArrayList<Mesh>(meshes.size());
         for (var i = 0; i < meshes.size(); i++) {
-            var meshInfo = md6.meshInfos().get(i);
-
-            var joints = meshes.get(i).joints().map(Shorts.Mutable.class::cast).orElse(null);
-            if (joints == null) {
-                continue;
-            }
-
-            for (var j = 0; j < joints.length(); j++) {
-                var index = joints.getUnsigned(j) + meshInfo.unknown2();
+            var offset = md6.meshInfos().get(i).unknown2();
+            result.add(meshes.get(i).mapJoints(j -> {
+                var index = offset + j;
                 // abgal_wear_base made me do this
                 var joint = index < lookup.length ? lookup[index] : 0;
-                joints.set(j, boneCount == 0 || joint < boneCount ? joint : 0);
-            }
+                return boneCount == 0 || joint < boneCount ? joint : 0;
+            }));
         }
+        return List.copyOf(result);
     }
 }

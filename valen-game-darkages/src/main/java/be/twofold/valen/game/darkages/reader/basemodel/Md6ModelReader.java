@@ -85,8 +85,7 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, DarkAgesA
                 .map(this::mergeJointsAndWeights)
                 .map(this::trimUnusedInfluences)
                 .toList();
-            fixJointIndices(md6Model, meshes);
-            return meshes;
+            return fixJointIndices(md6Model, meshes);
         }
     }
 
@@ -176,18 +175,15 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, DarkAgesA
             .build();
     }
 
-    private void fixJointIndices(Md6Model md6, List<Mesh> meshes) {
+    private List<Mesh> fixJointIndices(Md6Model md6, List<Mesh> meshes) {
         var joints = resolveJoints(md6.header());
 
+        var result = new ArrayList<Mesh>(meshes.size());
         for (var i = 0; i < meshes.size(); i++) {
-            var meshInfo = md6.meshInfos().get(i);
-            var offset = meshInfo.lodInfos().getFirst().unknown4();
-            var shorts = meshes.get(i).joints().map(Shorts.Mutable.class::cast).orElseThrow();
-
-            for (var j = 0; j < shorts.length(); j++) {
-                shorts.set(j, joints[shorts.getUnsigned(j) + offset]);
-            }
+            var offset = md6.meshInfos().get(i).lodInfos().getFirst().unknown4();
+            result.add(meshes.get(i).mapJoints(j -> joints[offset + j]));
         }
+        return List.copyOf(result);
     }
 
     /**
