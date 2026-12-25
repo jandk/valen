@@ -50,7 +50,7 @@ public final class BinaryFileReader implements AssetReader.Binary<Bytes, DarkAge
 
             var result = Bytes.allocate(cipher.getOutputSize(text.length()));
             cipher.doFinal(text.asBuffer(), result.asMutableBuffer());
-            return result;
+            return result.asReadOnly();
         } catch (GeneralSecurityException e) {
             throw new IOException(e);
         }

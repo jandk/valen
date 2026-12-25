@@ -174,7 +174,7 @@ public final class DdsExporter extends TextureExporter {
                  BC6H_UF16, BC6H_SF16,
                  BC7_UNORM, BC7_UNORM_SRGB -> blocksX * blocksY * depth * 16;
             // For uncompressed formats, pitch is the size of a row in bytes
-            default -> (width * format.bitsPerPixel() + 7) / 8;
+            default -> Math.ceilDiv(width * format.bitsPerPixel(), 8);
         };
     }
 }

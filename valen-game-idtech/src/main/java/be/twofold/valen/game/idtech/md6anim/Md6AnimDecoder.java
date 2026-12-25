@@ -93,6 +93,6 @@ public final class Md6AnimDecoder {
                 result.set(o++, first + i);
             }
         }
-        return result;
+        return result.asReadOnly();
     }
 }
