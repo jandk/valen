@@ -75,7 +75,7 @@ public final class Shader {
 
         var unpackers = new IdentityHashMap<SourceNode, TileUnpacker>();
         for (var bind : binds) {
-            unpackers.put(bind.source(), TileUnpacker.forSurface(bind.surface(), TILE_SIZE));
+            unpackers.put(bind.source(), TileUnpacker.forSurface(bind.surface()));
         }
 
         var target = MutableSurface.allocate(first.width(), first.height(), first.depth(), format);
