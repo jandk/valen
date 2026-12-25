@@ -33,7 +33,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
         var header = image.header();
         var streamed = readStreamed(image, asset.hash(), context);
 
-        var format = header.textureFormat().toImageFormat();
+        var format = header.format().toImageFormat();
         var cubeMap = header.textureType() == TextureType.TT_CUBIC;
         var faces = cubeMap ? 6 : 1;
 
@@ -45,7 +45,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
             var info = image.mipInfos().get(i);
             var data = i < streamed.size() ? streamed.get(i) : image.mipData()[i];
             if (data != null) {
-                builder.add(i % faces, new Surface(format, info.mipPixelWidth(), info.mipPixelHeight(), info.mipPixelDepth(), data));
+                builder.add(i % faces, new Surface(format, info.width(), info.height(), info.depth(), data));
             }
         }
         return builder.build();
@@ -71,7 +71,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
 
     private List<Bytes> readSingleStream(Image image, long hash, LoadingContext context) throws IOException {
         var lastMip = image.mipInfos().getLast();
-        var uncompressedSize = lastMip.cumulativeSizeStreamDB() + lastMip.decompressedSize();
+        var uncompressedSize = lastMip.cumulativeSize() + lastMip.decompressedSize();
         var streamId = Hash.hash(hash, 0, 0);
         var bytes = context.open(new DarkAgesStreamLocation(streamId, uncompressedSize));
         try (var mipSource = BinaryReader.wrap(bytes)) {
@@ -87,10 +87,10 @@ public final class ImageReader implements AssetReader.Binary<Texture, DarkAgesAs
         var mips = new ArrayList<Bytes>();
         for (var i = 0; i < image.header().numStreamedMips(); i++) {
             var mipInfo = image.mipInfos().get(i);
-            var mipStreamId = image.header().numStreamedMips() - mipInfo.mipLevel() - 1;
+            var mipStreamId = image.header().numStreamedMips() - mipInfo.level() - 1;
             var mipHash = Hash.hash(hash, mipStreamId, 0);
             var mip = context.open(new DarkAgesStreamLocation(mipHash, mipInfo.decompressedSize()));
-            mips.add(mip.length() > 0 ? mip : null);
+            mips.add(!mip.isEmpty() ? mip : null);
         }
         return mips;
     }

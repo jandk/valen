@@ -32,7 +32,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, EternalAss
         var header = image.header();
         var streamed = readStreamed(image, asset.hash(), context);
 
-        var format = header.textureFormat().toImageFormat();
+        var format = header.format().toImageFormat();
         var cubeMap = header.textureType() == TextureType.TT_CUBIC;
         var faces = cubeMap ? 6 : 1;
 
@@ -44,7 +44,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, EternalAss
             var info = image.mipInfos().get(i);
             var data = i < streamed.size() ? streamed.get(i) : image.mipData()[i];
             if (data != null) {
-                builder.add(i % faces, new Surface(format, info.mipPixelWidth(), info.mipPixelHeight(), 1, data));
+                builder.add(i % faces, new Surface(format, info.width(), info.height(), 1, data));
             }
         }
         return builder.build();
@@ -69,7 +69,7 @@ public final class ImageReader implements AssetReader.Binary<Texture, EternalAss
 
     private List<Bytes> readSingleStream(Image image, long hash, LoadingContext context) throws IOException {
         var lastMip = image.mipInfos().getLast();
-        var uncompressedSize = lastMip.cumulativeSizeStreamDb() + lastMip.decompressedSize();
+        var uncompressedSize = lastMip.cumulativeSize() + lastMip.decompressedSize();
         var bytes = context.open(new EternalStreamLocation(hash, uncompressedSize));
         try (var reader = BinaryReader.wrap(bytes)) {
             var mips = new ArrayList<Bytes>();
@@ -84,9 +84,9 @@ public final class ImageReader implements AssetReader.Binary<Texture, EternalAss
         var mips = new ArrayList<Bytes>();
         for (var i = 0; i < image.header().numStreamedMips(); i++) {
             var mipInfo = image.mipInfos().get(i);
-            var mipHash = hash << 4 | (image.header().mipCount() - mipInfo.mipLevel());
+            var mipHash = hash << 4 | (image.header().numLevels() - mipInfo.level());
             var mip = context.open(new EternalStreamLocation(mipHash, mipInfo.decompressedSize()));
-            mips.add(mip.length() > 0 ? mip : null);
+            mips.add(!mip.isEmpty() ? mip : null);
         }
         return mips;
     }

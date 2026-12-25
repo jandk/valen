@@ -5,35 +5,35 @@ import wtf.reversed.toolbox.io.*;
 import java.io.*;
 
 public record ImageMipInfo(
-    int mipLevel,
-    int mipSlice,
-    int mipPixelWidth,
-    int mipPixelHeight,
+    int level,
+    int destZ,
+    int width,
+    int height,
     int decompressedSize,
     int flagIsCompressed,
     int compressedSize,
-    int cumulativeSizeStreamDb
+    int cumulativeSize
 ) {
     public static ImageMipInfo read(BinaryReader reader) throws IOException {
-        var mipLevel = reader.readInt();
-        var mipSlice = reader.readInt();
-        var mipPixelWidth = reader.readInt();
-        var mipPixelHeight = reader.readInt();
-        reader.expectInt(0x1); // always1
+        var level = reader.readInt();
+        var destZ = reader.readInt();
+        var width = reader.readInt();
+        var height = reader.readInt();
+        reader.expectInt(1); // depth
         var decompressedSize = reader.readInt();
         var flagIsCompressed = reader.readInt();
         var compressedSize = reader.readInt();
-        var cumulativeSizeStreamDb = reader.readInt();
+        var cumulativeSize = reader.readInt();
 
         return new ImageMipInfo(
-            mipLevel,
-            mipSlice,
-            mipPixelWidth,
-            mipPixelHeight,
+            level,
+            destZ,
+            width,
+            height,
             decompressedSize,
             flagIsCompressed,
             compressedSize,
-            cumulativeSizeStreamDb
+            cumulativeSize
         );
     }
 }

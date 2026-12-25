@@ -32,14 +32,14 @@ public final class ImageReader implements AssetReader.Binary<Texture, DoomAsset>
         var header = image.header();
 
         var format = header.format().toImageFormat();
-        var cubeMap = header.type() == TextureType.TT_CUBIC;
+        var cubeMap = header.textureType() == TextureType.TT_CUBIC;
         int faces = cubeMap ? 6 : 1;
 
         var builder = Texture.builder()
             .cubeMap(cubeMap)
             .decorator(convertYCoCg(asset.id().name()));
 
-        for (int mip = 0, i = 0; mip < header.mipCount(); mip++) {
+        for (int mip = 0, i = 0; mip < header.numLevels(); mip++) {
             for (var face = 0; face < faces; face++, i++) {
                 var imageMip = image.mips().get(i);
                 builder.add(face, new Surface(format, imageMip.width(), imageMip.height(), 1, imageMip.data()));

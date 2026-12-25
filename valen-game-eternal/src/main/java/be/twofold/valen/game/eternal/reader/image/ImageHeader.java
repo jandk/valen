@@ -8,16 +8,16 @@ import java.io.*;
 public record ImageHeader(
     byte version,
     TextureType textureType,
-    TextureMaterialKind textureMaterialKind,
-    int pixelWidth,
-    int pixelHeight,
+    TextureMaterialKind materialKind,
+    int width,
+    int height,
     int depth,
-    int mipCount,
-    int unknown,
+    int numLevels,
+    int borderWidth,
     float albedoSpecularBias,
     float albedoSpecularScale,
     boolean environment,
-    TextureFormat textureFormat,
+    TextureFormat format,
     short atlasPadding,
     boolean streamed,
     boolean singleStream,
@@ -33,16 +33,16 @@ public record ImageHeader(
         reader.expectByte((byte) 'M');
         var version = reader.readByte();
         var textureType = TextureType.read(reader);
-        var textureMaterialKind = TextureMaterialKind.read(reader);
-        var pixelWidth = reader.readInt();
-        var pixelHeight = reader.readInt();
+        var materialKind = TextureMaterialKind.read(reader);
+        var width = reader.readInt();
+        var height = reader.readInt();
         var depth = reader.readInt();
-        var mipCount = reader.readInt();
-        var unknown = reader.readInt();
+        var numLevels = reader.readInt();
+        var borderWidth = reader.readInt();
         var albedoSpecularBias = reader.readFloat();
         var albedoSpecularScale = reader.readFloat();
         var environment = reader.readBool(BoolFormat.BYTE);
-        var textureFormat = toTextureFormat(reader.readInt());
+        var format = toTextureFormat(reader.readInt());
         reader.expectInt(7); // filter: TF_DEFAULT, discarded by the engine
         reader.expectInt(0); // repeat: TR_REPEAT, discarded by the engine
         var atlasPadding = reader.readShort();
@@ -58,16 +58,16 @@ public record ImageHeader(
         return new ImageHeader(
             version,
             textureType,
-            textureMaterialKind,
-            pixelWidth,
-            pixelHeight,
+            materialKind,
+            width,
+            height,
             depth,
-            mipCount,
-            unknown,
+            numLevels,
+            borderWidth,
             albedoSpecularBias,
             albedoSpecularScale,
             environment,
-            textureFormat,
+            format,
             atlasPadding,
             streamed,
             singleStream,
@@ -137,14 +137,14 @@ public record ImageHeader(
             case 53 -> TextureFormat.FMT_DEPTH32F;
             case 54 -> TextureFormat.FMT_BC1_ZERO_ALPHA;
             case 55 -> TextureFormat.FMT_R8_UINT;
-            default -> throw new UnsupportedOperationException("Unsupported texture textureFormat value " + value);
+            default -> throw new UnsupportedOperationException("Unsupported texture format value " + value);
         };
     }
 
     int totalMipCount() {
         return switch (textureType) {
-            case TT_2D, TT_3D -> mipCount;
-            case TT_CUBIC -> mipCount * 6;
+            case TT_2D, TT_3D -> numLevels;
+            case TT_CUBIC -> numLevels * 6;
         };
     }
 }

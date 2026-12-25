@@ -33,18 +33,18 @@ public final class ImageReader implements AssetReader.Binary<Texture, GreatCircl
         var header = image.header();
         var streamed = readStreamed(image, context);
 
-        var format = header.textureFormat().toImageFormat();
-        var cubeMap = header.type() == TextureType.TT_CUBIC;
+        var format = header.format().toImageFormat();
+        var cubeMap = header.textureType() == TextureType.TT_CUBIC;
 
         var builder = Texture.builder()
             .cubeMap(cubeMap)
-            .decorator(ShaderNode.scaleAndBias(header.scale(), header.bias()));
+            .decorator(ShaderNode.scaleAndBias(header.albedoSpecularScale(), header.albedoSpecularBias()));
 
         for (var i = 0; i < header.totalMipCount(); i++) {
             var info = image.mipInfos().get(i);
             var data = i < streamed.size() ? streamed.get(i) : image.mipData()[i];
             if (data != null) {
-                builder.add(info.slice(), new Surface(format, info.width(), info.height(), info.depth(), data));
+                builder.add(info.destZ(), new Surface(format, info.width(), info.height(), info.depth(), data));
             }
         }
         return builder.build();
@@ -70,10 +70,10 @@ public final class ImageReader implements AssetReader.Binary<Texture, GreatCircl
 
     private List<Bytes> readMultiStream(Image image, LoadingContext context) throws IOException {
         var mips = new ArrayList<Bytes>();
-        for (var i = 0; i < image.header().startMip(); i++) {
+        for (var i = 0; i < image.header().numStreamedMips(); i++) {
             var mipInfo = image.mipInfos().get(i);
             var mip = context.open(new GreatCircleStreamLocation(mipInfo.hash(), mipInfo.decompressedSize()));
-            mips.add(mip.length() > 0 ? mip : null);
+            mips.add(!mip.isEmpty() ? mip : null);
         }
         return mips;
     }

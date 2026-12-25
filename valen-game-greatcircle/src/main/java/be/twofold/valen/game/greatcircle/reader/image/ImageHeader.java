@@ -7,27 +7,27 @@ import java.io.*;
 
 public record ImageHeader(
     byte version,
-    TextureType type,
-    TextureMaterialKind kind,
+    TextureType textureType,
+    TextureMaterialKind materialKind,
     int width,
     int height,
     int depth,
-    int count,
-    int mipCount,
-    int unknown1,
-    float bias,
-    float scale,
+    int arraySize,
+    int numLevels,
+    int borderWidth,
+    float albedoSpecularBias,
+    float albedoSpecularScale,
     boolean environment,
-    TextureFormat textureFormat,
+    TextureFormat format,
     short atlasPadding,
     boolean streamed,
     boolean singleStream,
     boolean noMips,
     boolean fftBloom,
     int minMip,
-    int startMip,
+    int numStreamedMips,
     int streamedSize,
-    boolean unknown
+    boolean singleStreamOverride
 ) {
     public static ImageHeader read(BinaryReader reader) throws IOException {
         // headerMagic: "BIM" + version
@@ -39,51 +39,51 @@ public record ImageHeader(
             throw new IOException("Unsupported image version: " + version);
         }
 
-        var type = TextureType.read(reader);
-        var kind = TextureMaterialKind.read(reader);
+        var textureType = TextureType.read(reader);
+        var materialKind = TextureMaterialKind.read(reader);
         var width = reader.readInt();
         var height = reader.readInt();
         var depth = reader.readInt();
-        var count = version >= 31 ? reader.readInt() : 1;
-        var mipCount = reader.readInt();
-        var unknown1 = reader.readInt();
-        var bias = reader.readFloat();
-        var scale = reader.readFloat();
+        var arraySize = version >= 31 ? reader.readInt() : 1;
+        var numLevels = reader.readInt();
+        var borderWidth = reader.readInt();
+        var albedoSpecularBias = reader.readFloat();
+        var albedoSpecularScale = reader.readFloat();
         var environment = reader.readBool(BoolFormat.BYTE);
-        var textureFormat = toTextureFormat(reader.readInt());
+        var format = toTextureFormat(reader.readInt());
         var atlasPadding = reader.readShort();
         var streamed = reader.readBool(BoolFormat.BYTE);
         var singleStream = reader.readBool(BoolFormat.BYTE);
         var noMips = reader.readBool(BoolFormat.BYTE);
         var fftBloom = reader.readBool(BoolFormat.BYTE);
         var minMip = reader.readInt();
-        var startMip = reader.readInt();
+        var numStreamedMips = reader.readInt();
         var streamedSize = reader.readInt(); // ignored
-        var unknown = reader.readBool(BoolFormat.BYTE);
+        var singleStreamOverride = reader.readBool(BoolFormat.BYTE);
 
         return new ImageHeader(
             version,
-            type,
-            kind,
+            textureType,
+            materialKind,
             width,
             height,
             depth,
-            count,
-            mipCount,
-            unknown1,
-            bias,
-            scale,
+            arraySize,
+            numLevels,
+            borderWidth,
+            albedoSpecularBias,
+            albedoSpecularScale,
             environment,
-            textureFormat,
+            format,
             atlasPadding,
             streamed,
             singleStream,
             noMips,
             fftBloom,
             minMip,
-            startMip,
+            numStreamedMips,
             streamedSize,
-            unknown
+            singleStreamOverride
         );
     }
 
@@ -151,13 +151,13 @@ public record ImageHeader(
             case 58 -> TextureFormat.FMT_RG32_UINT;
             case 59 -> TextureFormat.FMT_STENCIL;
             case 60 -> TextureFormat.FMT_RGBA8_SNORM;
-            default -> throw new UnsupportedOperationException("Unsupported texture textureFormat value " + value);
+            default -> throw new UnsupportedOperationException("Unsupported texture format value " + value);
         };
     }
 
     int totalMipCount() {
-        var count = mipCount * Math.max(this.count, 1);
-        return switch (type) {
+        var count = numLevels * Math.max(arraySize, 1);
+        return switch (textureType) {
             case TT_2D, TT_3D -> count;
             case TT_CUBIC -> count * 6;
         };

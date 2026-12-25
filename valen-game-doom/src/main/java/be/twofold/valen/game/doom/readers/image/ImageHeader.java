@@ -7,25 +7,25 @@ import java.io.*;
 import java.time.*;
 
 public record ImageHeader(
-    Instant timestamp,
-    TextureType type,
+    Instant sourceFileTime,
+    TextureType textureType,
     int width,
     int height,
     int depth,
-    int mipCount,
+    int numLevels,
     boolean environment,
     TextureFormat format,
     int filter,
     int repeat
 ) {
     public static ImageHeader read(BinaryReader reader) throws IOException {
-        var timestamp = Instant.ofEpochSecond(reader.readInt());
+        var sourceFileTime = Instant.ofEpochSecond(reader.readInt());
         reader.expectInt(0x074D_4942); // headerMagic: "BIM" + version 7
-        var type = TextureType.read(reader);
+        var textureType = TextureType.read(reader);
         var width = reader.readInt();
         var height = reader.readInt();
         var depth = reader.readInt();
-        var mipCount = reader.readInt();
+        var numLevels = reader.readInt();
         var environment = reader.readBool(BoolFormat.BYTE);
         var format = toTextureFormat(reader.readInt());
         var filter = reader.readInt();
@@ -33,12 +33,12 @@ public record ImageHeader(
         reader.expectZeros(1); // read and discarded by the engine
 
         return new ImageHeader(
-            timestamp,
-            type,
+            sourceFileTime,
+            textureType,
             width,
             height,
             depth,
-            mipCount,
+            numLevels,
             environment,
             format,
             filter,
@@ -63,9 +63,9 @@ public record ImageHeader(
     }
 
     int totalMipCount() {
-        return switch (type) {
-            case TT_2D, TT_3D -> mipCount;
-            case TT_CUBIC -> mipCount * 6;
+        return switch (textureType) {
+            case TT_2D, TT_3D -> numLevels;
+            case TT_CUBIC -> numLevels * 6;
         };
     }
 }
