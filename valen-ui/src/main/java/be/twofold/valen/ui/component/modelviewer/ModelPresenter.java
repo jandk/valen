@@ -7,7 +7,6 @@ import be.twofold.valen.core.texture.*;
 import be.twofold.valen.ui.common.*;
 import be.twofold.valen.ui.component.*;
 import org.slf4j.*;
-import wtf.reversed.toolbox.collect.*;
 
 import java.io.*;
 import java.util.*;
@@ -83,7 +82,7 @@ public final class ModelPresenter extends AbstractPresenter<ModelView> implement
             return Optional.of(new DecodedImage(
                 converted.width(),
                 converted.height(),
-                (Bytes.Mutable) converted.first().data()
+                converted.first().data()
             ));
         } catch (IOException e) {
             log.warn("Failed to load texture", e);

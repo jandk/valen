@@ -94,12 +94,13 @@ public final class ModelViewImpl extends AbstractView<View.Listener> implements 
     }
 
     private WritableImage toWritableImage(DecodedImage image) {
-        return new WritableImage(new PixelBuffer<>(
-            image.width(),
-            image.height(),
-            image.pixels().asMutableBuffer(),
-            PixelFormat.getByteBgraPreInstance()
-        ));
+        var result = new WritableImage(image.width(), image.height());
+        result.getPixelWriter().setPixels(
+            0, 0, image.width(), image.height(),
+            PixelFormat.getByteBgraPreInstance(),
+            image.pixels().asBuffer(), image.width() * 4
+        );
+        return result;
     }
 
     private void copy(Floats floats, ObservableFloatArray floatArray) {

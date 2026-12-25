@@ -38,7 +38,9 @@ public final class PageStitcher {
         if (layer != VmtrLayer.COLORMASK && layer != VmtrLayer.COVER) {
             throw new IOException("No level holds the " + layer + " layer of " + entry.name());
         }
-        return Texture.of(Surface.create(rect.width(), rect.height(), 1, layer.format()));
+
+        // Nothing to stitch, just return an empty texture
+        return Texture.of(MutableSurface.allocate(rect.width(), rect.height(), 1, layer.format()).asReadOnly());
     }
 
     private OptionalInt finestLevel(Rect rect, VmtrLayer layer) throws IOException {
@@ -69,17 +71,17 @@ public final class PageStitcher {
     }
 
     private Texture stitch(Rect rect, VmtrLayer layer, int level) throws IOException {
-        var target = Surface.create(rect.width() >> level, rect.height() >> level, 1, layer.format());
+        var target = MutableSurface.allocate(rect.width() >> level, rect.height() >> level, 1, layer.format());
         try {
             IntStream.range(0, tilesW(rect, level) * tilesH(rect, level)).parallel()
                 .forEach(i -> copyTile(rect, layer, level, i, target));
         } catch (UncheckedIOException e) {
             throw e.getCause();
         }
-        return Texture.of(target);
+        return Texture.of(target.asReadOnly());
     }
 
-    private void copyTile(Rect rect, VmtrLayer layer, int level, int index, Surface target) {
+    private void copyTile(Rect rect, VmtrLayer layer, int level, int index, MutableSurface target) {
         var x = index % tilesW(rect, level);
         var y = index / tilesW(rect, level);
 
@@ -98,9 +100,9 @@ public final class PageStitcher {
         }
 
         var usable = Mega2Grid.TILE_USABLE;
-        tile.copyTo(
-            Mega2Grid.TILE_BORDER, Mega2Grid.TILE_BORDER,
-            target, x * usable, y * usable,
+        target.copyFrom(
+            tile, Mega2Grid.TILE_BORDER, Mega2Grid.TILE_BORDER,
+            x * usable, y * usable,
             Math.min(usable, (rect.width() >> level) - x * usable),
             Math.min(usable, (rect.height() >> level) - y * usable)
         );
