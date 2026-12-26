@@ -68,14 +68,9 @@ public final class IdTechGeoReader {
             reader.skip(3); // skip tangent
             byte wt = reader.readByte();
 
-            float y = (wt & 0x7f) * (1.0f / 254.0f);
-            float z = ((wn & 0xf0) >>> 4) * factor1;
-            float w = ((wn & 0x0f)) * factor2;
-
-            target.set(offset/**/, 1.0f - y - z - w);
-            target.set(offset + 1, y);
-            target.set(offset + 2, z);
-            target.set(offset + 3, w);
+            target.set(offset/**/, (wt & 0x7f) * (1.0f / 254.0f));
+            target.set(offset + 1, ((wn & 0xf0) >>> 4) * factor1);
+            target.set(offset + 2, (wn & 0x0f) * factor2);
         };
     }
 

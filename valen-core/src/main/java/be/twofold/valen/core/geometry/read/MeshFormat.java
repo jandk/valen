@@ -64,14 +64,6 @@ public record MeshFormat(
             return accessor(new Semantic.Color(set), offset, stride, reader, 1, ElementType.VECTOR4, ComponentType.UNSIGNED_BYTE);
         }
 
-        public Builder joints(int offset, int stride, int length, AttributeReader<Shorts.Mutable> reader) {
-            return accessor(Semantic.JOINTS, offset, stride, reader, length, ElementType.SCALAR, ComponentType.UNSIGNED_SHORT);
-        }
-
-        public Builder weights(int offset, int stride, int length, AttributeReader<Floats.Mutable> reader) {
-            return accessor(Semantic.WEIGHTS, offset, stride, reader, length, ElementType.SCALAR, ComponentType.FLOAT);
-        }
-
         public <T extends Slice> Builder custom(String name, int offset, int stride, int length, AttributeReader<T> reader, ComponentType<T> componentType, ElementType elementType) {
             return accessor(new Semantic.Custom(name), offset, stride, reader, length, elementType, componentType);
         }

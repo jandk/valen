@@ -55,7 +55,7 @@ public record Triangles(
     public static Triangles read(BinaryReader reader) throws IOException {
         var numVerts = reader.readInt();
         var numIndices = reader.readInt();
-        int rawVertexMask = reader.readInt();
+        var rawVertexMask = reader.readInt();
         if (rawVertexMask != VERTEX_MASK) {
             throw new UnsupportedOperationException("Unknown vertex mask: " + rawVertexMask);
         }
@@ -91,9 +91,9 @@ public record Triangles(
             .indices(numVerts * Triangles.VERTEX_SIZE, Short.BYTES, AttributeReader.readShortAsInts());
 
         if (skinned) {
-            builder
-                .joints(COLOR_OFFSET, Triangles.VERTEX_SIZE, 4, AttributeReader.copyBytesAsShorts(4))
-                .weights(NORMAL_OFFSET, Triangles.VERTEX_SIZE, 4, IdTechGeoReader.readWeights(4));
+            SkinReader.describe(builder, 4,
+                new VertexStream(NORMAL_OFFSET, VERTEX_SIZE),
+                new VertexStream(COLOR_OFFSET, VERTEX_SIZE));
         }
 
         var format = builder.build();
@@ -102,7 +102,8 @@ public record Triangles(
             .wrap(buffer)
             .order(ByteOrder.BIG_ENDIAN);
 
-        return new MeshReader(true).readMesh(reader, format);
+        var mesh = new MeshReader(true).readMesh(reader, format);
+        return SkinReader.combine(mesh);
     }
 
     private static AttributeReader<Floats.Mutable> readPosition(Vector3 scale, Vector3 bias) {

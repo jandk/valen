@@ -91,9 +91,28 @@ public final class GeometryReader {
             buildAccessors(stream.offset(), stream.stride(), mask, surface, skinningMode, texCoordSets, builder));
         builder.indices(indexOffset, Short.BYTES, AttributeReader.readShortAsInts());
 
+        var influence = surface.maxInfluence();
+        var normalTangent = streams.get(GeometryVertexMask.NORMAL_TANGENT);
+        switch (skinningMode) {
+            case None -> {
+            }
+            case Fixed4 -> {
+                // TODO: Great Circle deform models with 7 influences
+                if (influence == 4) {
+                    SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.COLOR));
+                }
+            }
+            case Skinning1 -> SkinReader.describeRigid(builder, normalTangent);
+            case Skinning4 ->
+                SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.SKINNING_4));
+            case Skinning6 ->
+                SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.SKINNING_6));
+            case Skinning8 ->
+                SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.SKINNING_8));
+        }
+
         var mesh = new MeshReader(true).readMesh(reader, builder.build());
-        // TODO: Read Skin separately
-        return mesh;
+        return SkinReader.combine(mesh);
     }
 
     private static int alignUp(int value, int alignment) {
@@ -126,23 +145,9 @@ public final class GeometryReader {
                 builder.positions(offset, stride, IdTechGeoReader.readPackedPosition(surface.vertexScale(), surface.vertexOffset()));
             case POSITION ->
                 builder.positions(offset, stride, AttributeReader.readVector3(surface.vertexScale(), surface.vertexOffset()));
-            case NORMAL_TANGENT -> {
-                builder
-                    .normals(offset, stride, IdTechGeoReader.readPackedNormal())
-                    .tangents(offset, stride, IdTechGeoReader.readPackedTangent());
-                switch (skinningMode) {
-                    case None -> {
-                    }
-                    case Skinning1 -> builder.joints(offset, stride, 1, IdTechGeoReader.readBone1());
-                    case Fixed4 -> builder.weights(offset, stride, 4, IdTechGeoReader.readWeights(4));
-                    case Skinning4, Skinning6, Skinning8 -> {
-                        var influence = surface.maxInfluence();
-                        if (packedWeightCount(influence) != 0) {
-                            builder.weights(offset, stride, 4, IdTechGeoReader.readWeights(influence));
-                        }
-                    }
-                }
-            }
+            case NORMAL_TANGENT -> builder
+                .normals(offset, stride, IdTechGeoReader.readPackedNormal())
+                .tangents(offset, stride, IdTechGeoReader.readPackedTangent());
             case MATERIAL_UV, MATERIAL_UV1, MATERIAL_UV2 ->
                 builder.texCoords(texCoordSets.get(mask), offset, stride, AttributeReader.readVector2(surface.uvScale(), surface.uvOffset()));
             case LIGHTMAP_UV -> {
@@ -153,39 +158,11 @@ public final class GeometryReader {
             case MATERIAL_UV_SHORT, MATERIAL_UV1_SHORT, LIGHTMAP_UV_SHORT, MATERIAL_UV2_SHORT ->
                 builder.texCoords(texCoordSets.get(mask), offset, stride, IdTechGeoReader.readPackedUV(surface.uvScale(), surface.uvOffset()));
             case COLOR -> {
-                if (skinningMode == SkinningMode.Fixed4) {
-                    // Fixed4 skinning stores the joint indices in the color stream
-                    builder.joints(offset, stride, 4, AttributeReader.copyBytesAsShorts(4));
-                } else {
+                if (skinningMode != SkinningMode.Fixed4) {
                     builder.colors(0, offset, stride, AttributeReader.copyBytes(4));
                 }
             }
-            case MATERIALS -> {
-            }
-            case SKINNING_1 -> {
-                if (skinningMode != SkinningMode.None) {
-                    builder.weights(offset, stride, 1, (_, dst, index) -> dst.set(index, 1.0f));
-                }
-            }
-            case SKINNING_4, SKINNING_6, SKINNING_8 -> {
-                var influence = surface.maxInfluence();
-                var extra = extraWeightCount(influence);
-                builder.joints(offset, stride, influence, AttributeReader.copyBytesAsShorts(influence));
-                if (extra != 0) {
-                    builder.custom("W", offset + influence, stride, extra,
-                        AttributeReader.copyBytesAsFloats(extra), ComponentType.FLOAT, ElementType.SCALAR);
-                }
-            }
         }
-    }
-
-    public static int packedWeightCount(int influence) {
-        return influence >= 4 && influence % 2 == 0 ? 3 : 0;
-    }
-
-    public static int extraWeightCount(int influence) {
-        var trailing = influence <= 2 ? 0 : (influence % 2 == 0 ? 3 : 1);
-        return Math.max(0, influence - 1 - trailing);
     }
 
     private static final class LayoutCursor {

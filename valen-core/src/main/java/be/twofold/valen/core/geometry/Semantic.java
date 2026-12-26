@@ -11,8 +11,6 @@ public sealed interface Semantic {
     Position POSITION = new Position();
     Normal NORMAL = new Normal();
     Tangent TANGENT = new Tangent();
-    Joints JOINTS = new Joints();
-    Weights WEIGHTS = new Weights();
 
     record Position() implements Semantic {
     }
@@ -33,12 +31,6 @@ public sealed interface Semantic {
         public Color {
             Check.nonNegative(set, "set");
         }
-    }
-
-    record Joints() implements Semantic {
-    }
-
-    record Weights() implements Semantic {
     }
 
     record Custom(String name) implements Semantic {

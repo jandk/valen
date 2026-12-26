@@ -62,9 +62,6 @@ public abstract class GltfModelMapper {
                     attributes.put("TANGENT", buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC4, false));
                 case Semantic.TexCoord(int set) ->
                     attributes.put("TEXCOORD_" + set, buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC2, false));
-                case Semantic.Joints ignored ->
-                    splitJoints((Shorts) buffer.array(), mesh.weights().orElse(null), mesh.maxInfluence(), attributes);
-                case Semantic.Weights ignored -> splitWeights((Floats) buffer.array(), mesh.maxInfluence(), attributes);
                 case Semantic.Custom(String name) -> {
                     var sanitizedName = "_" + name.toUpperCase(Locale.ROOT);
                     var componentType = mapComponentType(buffer.layout().componentType());
@@ -75,6 +72,10 @@ public abstract class GltfModelMapper {
                     // Skipped on purpose: Blender incorporates vertex colors in ways we don't want
                 }
             }
+        });
+        mesh.skin().ifPresent(skin -> {
+            splitJoints(skin.joints(), skin.weights(), skin.influence(), attributes);
+            splitWeights(skin.weights(), skin.influence(), attributes);
         });
         return attributes;
     }
@@ -124,7 +125,7 @@ public abstract class GltfModelMapper {
             for (int i = offset, o = 0; i < joints.length(); i += maxInfluence, o += 4) {
                 for (int j = 0; j < values; j++) {
                     // glTF is mad when the joint isn't 0 when the weight is
-                    var unused = weights != null && weights.get(i + j) == 0;
+                    var unused = weights.get(i + j) == 0;
                     result.set(o + j, unused ? 0 : joints.get(i + j));
                 }
                 for (int j = values; j < 4; j++) {

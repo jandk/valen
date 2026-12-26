@@ -12,6 +12,7 @@ public record Mesh(
     Ints indices,
     int vertexCount,
     Map<Semantic, VertexBuffer<?>> attributes,
+    Optional<Skin> skin,
     Optional<String> name,
     Optional<Material> material,
     List<BlendShape> blendShapes
@@ -20,10 +21,11 @@ public record Mesh(
         Check.nonNull(indices, "indices");
         Check.nonNegative(vertexCount, "vertexCount");
         attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
-        blendShapes = List.copyOf(blendShapes);
         attributes.forEach((semantic, buffer) -> Check.argument(
             buffer.array().length() == vertexCount * buffer.count(),
             "attribute " + semantic + " has wrong length"));
+        skin.ifPresent(s -> Check.argument(s.vertexCount() == vertexCount, "skin has wrong vertex count"));
+        blendShapes = List.copyOf(blendShapes);
     }
 
     public static Builder builder(Ints indices, int vertexCount) {
@@ -33,6 +35,7 @@ public record Mesh(
     public Builder toBuilder() {
         return new Builder(indices, vertexCount)
             .attributes(attributes)
+            .skin(skin.orElse(null))
             .name(name.orElse(null))
             .material(material.orElse(null))
             .blendShapes(blendShapes);
@@ -40,14 +43,6 @@ public record Mesh(
 
     public int faceCount() {
         return indices.length() / 3;
-    }
-
-    public int maxInfluence() {
-        VertexBuffer<?> buffer = attributes.get(Semantic.JOINTS);
-        if (buffer == null) {
-            buffer = attributes.get(Semantic.WEIGHTS);
-        }
-        return buffer == null ? 0 : buffer.count();
     }
 
     public Floats positions() {
@@ -78,14 +73,6 @@ public record Mesh(
             .toList();
     }
 
-    public Optional<Shorts> joints() {
-        return attribute(Semantic.JOINTS, Shorts.class);
-    }
-
-    public Optional<Floats> weights() {
-        return attribute(Semantic.WEIGHTS, Floats.class);
-    }
-
     public Map<String, VertexBuffer<?>> custom() {
         var result = new LinkedHashMap<String, VertexBuffer<?>>();
         attributes.forEach((semantic, buffer) -> {
@@ -97,16 +84,11 @@ public record Mesh(
     }
 
     public Mesh mapJoints(IntUnaryOperator mapper) {
-        var joints = joints().orElse(Shorts.empty());
-        if (joints.isEmpty()) {
-            return this;
-        }
+        return withSkin(skin.map(s -> s.mapJoints(mapper)));
+    }
 
-        var result = Shorts.allocate(joints.length());
-        for (int i = 0; i < joints.length(); i++) {
-            result.set(i, (short) mapper.applyAsInt(joints.getUnsigned(i)));
-        }
-        return toBuilder().joints(result.asReadOnly()).build();
+    public Mesh withSkin(Optional<Skin> skin) {
+        return new Mesh(indices, vertexCount, attributes, skin, name, material, blendShapes);
     }
 
     private <T extends Slice> Optional<T> attribute(Semantic semantic, Class<T> type) {
@@ -120,6 +102,7 @@ public record Mesh(
         private final Map<Semantic, VertexBuffer<?>> attributes = new LinkedHashMap<>();
         private int texCoordCount = 0;
         private int colorCount = 0;
+        private Optional<Skin> skin = Optional.empty();
         private Optional<String> name = Optional.empty();
         private Optional<Material> material = Optional.empty();
         private List<BlendShape> blendShapes = List.of();
@@ -131,6 +114,11 @@ public record Mesh(
 
         public Builder attribute(Semantic semantic, VertexBuffer<?> buffer) {
             attributes.put(semantic, buffer);
+            return this;
+        }
+
+        public Builder remove(Semantic semantic) {
+            attributes.remove(semantic);
             return this;
         }
 
@@ -154,16 +142,13 @@ public record Mesh(
             return attribute(new Semantic.Color(colorCount++), buffer(color, 1, ElementType.VECTOR4, ComponentType.UNSIGNED_BYTE));
         }
 
-        public Builder joints(Shorts joints) {
-            return attribute(Semantic.JOINTS, buffer(joints, joints.length() / vertexCount, ElementType.SCALAR, ComponentType.UNSIGNED_SHORT));
-        }
-
-        public Builder weights(Floats weights) {
-            return attribute(Semantic.WEIGHTS, buffer(weights, weights.length() / vertexCount, ElementType.SCALAR, ComponentType.FLOAT));
-        }
-
         public Builder custom(String name, VertexBuffer<?> buffer) {
             return attribute(new Semantic.Custom(name), buffer);
+        }
+
+        public Builder skin(Skin skin) {
+            this.skin = Optional.ofNullable(skin);
+            return this;
         }
 
         public Builder name(String name) {
@@ -182,7 +167,7 @@ public record Mesh(
         }
 
         public Mesh build() {
-            return new Mesh(indices, vertexCount, attributes, name, material, blendShapes);
+            return new Mesh(indices, vertexCount, attributes, skin, name, material, blendShapes);
         }
 
         private Builder attributes(Map<Semantic, VertexBuffer<?>> attributes) {

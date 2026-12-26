@@ -44,11 +44,11 @@ public final class CastModelMapper {
         uvBuffers.forEach(buffer -> meshNode.addVertexUVBuffer(buffer.asBuffer()));
         meshNode.setUVLayerCount(uvBuffers.size());
 
-        if (mesh.maxInfluence() != 0) {
-            meshNode.setMaximumWeightInfluence(mesh.maxInfluence());
-            mesh.joints().ifPresent(shorts -> meshNode.setVertexWeightBoneBuffer(shorts.asBuffer()));
-            mesh.weights().ifPresent(floats -> meshNode.setVertexWeightValueBuffer(floats.asBuffer()));
-        }
+        mesh.skin().ifPresent(skin -> {
+            meshNode.setMaximumWeightInfluence(skin.influence());
+            meshNode.setVertexWeightBoneBuffer(skin.joints().asBuffer());
+            meshNode.setVertexWeightValueBuffer(skin.weights().asBuffer());
+        });
 
         if (mesh.material().isPresent()) {
             meshNode.setMaterial(materialMapper.map(mesh.material().get(), modelNode));
