@@ -23,21 +23,15 @@ public final class GeometryReader {
             .sum();
 
         var offset = 0;
-        var texCoordSets = GeometryVertexMask.texCoordSets(masks);
-        var builder = MeshFormat.builder(surface.numIndices(), surface.numVertices());
+        var streams = new LinkedHashMap<GeometryVertexMask, VertexStream>();
         for (var mask : masks) {
-            buildAccessors(offset, stride, mask, surface, SkinningMode.None, texCoordSets, builder);
+            streams.put(mask, new VertexStream(offset, stride));
             offset += mask.size();
         }
 
         var indexOffset = stride * surface.numVertices();
-        builder.indices(indexOffset, Short.BYTES, AttributeReader.readShortAsInts());
-
-        // Accessor offsets are absolute, and embedded geometry starts wherever the header left
-        // off, so hand the reader a slice that begins at the vertex data.
         var length = indexOffset + surface.numIndices() * Short.BYTES;
-        return new MeshReader(true)
-            .readMesh(reader.readSlice(length), builder.build());
+        return readMesh(reader.readSlice(length), surface, SkinningMode.None, streams, indexOffset);
     }
 
     public static List<Mesh> readStreamedMeshes7(BinaryReader reader, List<LodInfo> surfaces, List<? extends GeoMemoryLayout> layouts, boolean animated) {
@@ -50,17 +44,15 @@ public final class GeometryReader {
             var cursor = cursors.get(surface.vertexMask());
             Check.state(cursor != null, () -> "No memory layout for vertex mask " + Integer.toHexString(surface.vertexMask()));
 
-            var builder = MeshFormat.builder(surface.numIndices(), surface.numVertices());
-            for (var v = 0; v < cursor.masks.size(); v++) {
+            var streams = new LinkedHashMap<GeometryVertexMask, VertexStream>();
+            for (int v = 0; v < cursor.masks.size(); v++) {
                 var mask = cursor.masks.get(v);
-                buildAccessors(cursor.vertexOffsets[v], mask.size(), mask, surface, skinningMode, cursor.texCoordSets, builder);
+                streams.put(mask, new VertexStream(cursor.vertexOffsets[v], mask.size()));
                 cursor.vertexOffsets[v] += surface.numVertices() * mask.size();
             }
-            builder.indices(cursor.indexOffset, Short.BYTES, AttributeReader.readShortAsInts());
-            cursor.indexOffset += surface.numIndices() * Short.BYTES;
 
-            meshes.add(new MeshReader(true)
-                .readMesh(reader, builder.build()));
+            meshes.add(readMesh(reader, surface, skinningMode, streams, cursor.indexOffset));
+            cursor.indexOffset += surface.numIndices() * Short.BYTES;
         }
         return meshes;
     }
@@ -71,27 +63,37 @@ public final class GeometryReader {
         for (var surface : surfaces) {
             var masks = GeometryVertexMask.fromMultiple(surface.vertexMask());
             var skinningMode = mapSkinningMode(masks, animated);
-            var texCoordSets = GeometryVertexMask.texCoordSets(masks);
-            var builder = MeshFormat.builder(surface.numIndices(), surface.numVertices());
 
             var offset = 0;
+            var streams = new LinkedHashMap<GeometryVertexMask, VertexStream>();
             for (var mask : masks) {
-                var size = mask.size();
-                offset = alignUp(offset, size);
-                buildAccessors(surfaceStart + offset, size, mask, surface, skinningMode, texCoordSets, builder);
-                offset += surface.numVertices() * size;
+                offset = alignUp(offset, mask.size());
+                streams.put(mask, new VertexStream(surfaceStart + offset, mask.size()));
+                offset += surface.numVertices() * mask.size();
             }
 
             offset = alignUp(offset, Short.BYTES);
-            builder.indices(surfaceStart + offset, Short.BYTES, AttributeReader.readShortAsInts());
+            meshes.add(readMesh(reader, surface, skinningMode, streams, surfaceStart + offset));
             offset += surface.numIndices() * Short.BYTES;
             surfaceStart = alignUp(surfaceStart + offset, 8);
-
-            meshes.add(new MeshReader(true)
-                .readMesh(reader, builder.build()));
         }
 
         return meshes;
+    }
+
+    private static Mesh readMesh(
+        BinaryReader reader, LodInfo surface, SkinningMode skinningMode,
+        Map<GeometryVertexMask, VertexStream> streams, int indexOffset
+    ) {
+        var texCoordSets = GeometryVertexMask.texCoordSets(streams.keySet());
+        var builder = MeshFormat.builder(surface.numIndices(), surface.numVertices());
+        streams.forEach((mask, stream) ->
+            buildAccessors(stream.offset(), stream.stride(), mask, surface, skinningMode, texCoordSets, builder));
+        builder.indices(indexOffset, Short.BYTES, AttributeReader.readShortAsInts());
+
+        var mesh = new MeshReader(true).readMesh(reader, builder.build());
+        // TODO: Read Skin separately
+        return mesh;
     }
 
     private static int alignUp(int value, int alignment) {
@@ -188,7 +190,6 @@ public final class GeometryReader {
 
     private static final class LayoutCursor {
         private final List<GeometryVertexMask> masks;
-        private final Map<GeometryVertexMask, Integer> texCoordSets;
         private final int[] vertexOffsets;
         private int indexOffset;
 
@@ -196,7 +197,6 @@ public final class GeometryReader {
             this.masks = IntStream.range(0, layout.numVertexStreams())
                 .mapToObj(v -> GeometryVertexMask.from(layout.vertexMasks().get(v)))
                 .toList();
-            this.texCoordSets = GeometryVertexMask.texCoordSets(masks);
             this.vertexOffsets = layout.vertexOffsets().stream()
                 .limit(layout.numVertexStreams())
                 .toArray();
