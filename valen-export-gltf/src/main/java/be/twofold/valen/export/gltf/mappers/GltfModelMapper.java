@@ -55,18 +55,18 @@ public abstract class GltfModelMapper {
         mesh.attributes().forEach((semantic, buffer) -> {
             switch (semantic) {
                 case Semantic.Position ignored ->
-                    attributes.put("POSITION", buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC3, true));
+                    attributes.put("POSITION", buildAccessor(buffer.data(), AccessorComponentType.FLOAT, AccessorType.VEC3, true));
                 case Semantic.Normal ignored ->
-                    attributes.put("NORMAL", buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC3, false));
+                    attributes.put("NORMAL", buildAccessor(buffer.data(), AccessorComponentType.FLOAT, AccessorType.VEC3, false));
                 case Semantic.Tangent ignored ->
-                    attributes.put("TANGENT", buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC4, false));
+                    attributes.put("TANGENT", buildAccessor(buffer.data(), AccessorComponentType.FLOAT, AccessorType.VEC4, false));
                 case Semantic.TexCoord(int set) ->
-                    attributes.put("TEXCOORD_" + set, buildAccessor(buffer.array(), AccessorComponentType.FLOAT, AccessorType.VEC2, false));
+                    attributes.put("TEXCOORD_" + set, buildAccessor(buffer.data(), AccessorComponentType.FLOAT, AccessorType.VEC2, false));
                 case Semantic.Custom(String name) -> {
                     var sanitizedName = "_" + name.toUpperCase(Locale.ROOT);
-                    var componentType = mapComponentType(buffer.layout().componentType());
-                    var accessorType = mapElementType(buffer.layout().elementType());
-                    attributes.put(sanitizedName, buildAccessor(buffer.array(), componentType, accessorType, false));
+                    var componentType = mapComponentType(buffer.format().type());
+                    var accessorType = mapComponents(buffer.format().components());
+                    attributes.put(sanitizedName, buildAccessor(buffer.data(), componentType, accessorType, false));
                 }
                 case Semantic.Color ignored -> {
                     // Skipped on purpose: Blender incorporates vertex colors in ways we don't want
@@ -94,15 +94,13 @@ public abstract class GltfModelMapper {
         }
     }
 
-    private AccessorType mapElementType(ElementType elementType) {
-        return switch (elementType) {
-            case SCALAR -> AccessorType.SCALAR;
-            case VECTOR2 -> AccessorType.VEC2;
-            case VECTOR3 -> AccessorType.VEC3;
-            case VECTOR4 -> AccessorType.VEC4;
-            case MATRIX2 -> AccessorType.MAT2;
-            case MATRIX3 -> AccessorType.MAT3;
-            case MATRIX4 -> AccessorType.MAT4;
+    private AccessorType mapComponents(int components) {
+        return switch (components) {
+            case 1 -> AccessorType.SCALAR;
+            case 2 -> AccessorType.VEC2;
+            case 3 -> AccessorType.VEC3;
+            case 4 -> AccessorType.VEC4;
+            default -> throw new UnsupportedOperationException("Unsupported component count");
         };
     }
 

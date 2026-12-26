@@ -26,7 +26,7 @@ public final class MeshReader {
     }
 
     private <T extends Slice> VertexBuffer<T> readAttribute(BinaryReader reader, Accessor<T> accessor, int count) {
-        return new VertexBuffer<>(read(reader, accessor, count), accessor.layout());
+        return new VertexBuffer<>(read(reader, accessor, count), accessor.format());
     }
 
     private <T extends Slice> T read(BinaryReader reader, Accessor<T> accessor, int count) {

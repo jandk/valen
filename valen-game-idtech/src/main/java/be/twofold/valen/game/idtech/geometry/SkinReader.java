@@ -21,24 +21,24 @@ public final class SkinReader {
 
     public static void describe(MeshFormat.Builder builder, int influence, VertexStream normalTangent, VertexStream skinning) {
         builder.custom(JOINTS, skinning.offset(), skinning.stride(), influence,
-            AttributeReader.copyBytesAsShorts(influence), ComponentType.UNSIGNED_SHORT, ElementType.SCALAR);
+            AttributeReader.copyBytesAsShorts(influence), ComponentType.UNSIGNED_SHORT);
 
         var extra = extraWeightCount(influence);
         if (extra != 0) {
             builder.custom(EXTRA_WEIGHTS, skinning.offset() + influence, skinning.stride(), extra,
-                AttributeReader.copyBytesAsFloats(extra), ComponentType.FLOAT, ElementType.SCALAR);
+                AttributeReader.copyBytesAsFloats(extra), ComponentType.FLOAT);
         }
 
         var packed = packedWeightCount(influence);
         if (packed != 0) {
             builder.custom(PACKED_WEIGHTS, normalTangent.offset(), normalTangent.stride(), packed,
-                IdTechGeoReader.readWeights(influence), ComponentType.FLOAT, ElementType.SCALAR);
+                IdTechGeoReader.readWeights(influence), ComponentType.FLOAT);
         }
     }
 
     public static void describeRigid(MeshFormat.Builder builder, VertexStream normalTangent) {
         builder.custom(JOINTS, normalTangent.offset(), normalTangent.stride(), 1,
-            IdTechGeoReader.readBone1(), ComponentType.UNSIGNED_SHORT, ElementType.SCALAR);
+            IdTechGeoReader.readBone1(), ComponentType.UNSIGNED_SHORT);
     }
 
     public static Mesh combine(Mesh mesh) {
@@ -48,7 +48,7 @@ public final class SkinReader {
             return mesh;
         }
 
-        var influence = joints.count();
+        var influence = joints.format().components();
         var weights = Floats.allocate(mesh.vertexCount() * influence);
         for (int v = 0; v < mesh.vertexCount(); v++) {
             weights.set(v * influence, 1.0f);
@@ -63,19 +63,20 @@ public final class SkinReader {
                 continue;
             }
 
-            var stored = (Floats) part.array();
+            var stored = (Floats) part.data();
+            var components = part.format().components();
             for (int v = 0; v < mesh.vertexCount(); v++) {
                 var first = v * influence;
-                for (int i = 0; i < part.count(); i++) {
-                    var weight = stored.get(v * part.count() + i);
+                for (int i = 0; i < components; i++) {
+                    var weight = stored.get(v * components + i);
                     weights.set(first + start + i, weight);
                     weights.set(first, weights.get(first) - weight);
                 }
             }
-            start += part.count();
+            start += components;
             builder.remove(new Semantic.Custom(name));
         }
-        return builder.skin(new Skin(influence, (Shorts) joints.array(), weights)).build();
+        return builder.skin(new Skin(influence, (Shorts) joints.data(), weights)).build();
     }
 
     // Odd influences keep their last weight in normal.w, but it's always 0

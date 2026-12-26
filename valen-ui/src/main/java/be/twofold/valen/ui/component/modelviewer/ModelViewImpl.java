@@ -12,6 +12,7 @@ import javafx.scene.image.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.*;
 import javafx.scene.shape.*;
+import javafx.scene.shape.VertexFormat;
 import javafx.scene.transform.*;
 import wtf.reversed.toolbox.collect.*;
 
