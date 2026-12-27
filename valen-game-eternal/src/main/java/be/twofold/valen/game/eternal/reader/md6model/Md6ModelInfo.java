@@ -9,8 +9,8 @@ public record Md6ModelInfo(
     String meshName,
     String materialName,
     int unknown1,
-    int unknown2,
-    int unknown3,
+    int jointOffset,
+    int numJoints,
     int unkHash,
     List<Md6ModelLodInfo> lodInfos
 ) {
@@ -20,8 +20,8 @@ public record Md6ModelInfo(
         reader.expectByte((byte) 1);
         reader.expectInt(1);
         var unknown1 = reader.readInt();
-        var unknown2 = reader.readInt();
-        var unknown3 = reader.readInt();
+        var jointOffset = reader.readInt();
+        var numJoints = reader.readInt();
         var unkHash = reader.readInt();
 
         var lodInfos = new ArrayList<Md6ModelLodInfo>();
@@ -38,8 +38,8 @@ public record Md6ModelInfo(
             meshName,
             materialName,
             unknown1,
-            unknown2,
-            unknown3,
+            jointOffset,
+            numJoints,
             unkHash,
             lodInfos
         );

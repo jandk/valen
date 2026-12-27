@@ -73,18 +73,7 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, EternalAs
 
     private List<Mesh> fixJointIndices(Md6Model md6, List<Mesh> meshes) {
         var jointRemap = md6.boneInfo().jointRemap();
-
-        // This lookup table is in reverse... Nice
-        var lookup = new short[jointRemap.length()];
-        for (short i = 0; i < jointRemap.length(); i++) {
-            lookup[jointRemap.getUnsigned(i)] = i;
-        }
-
-        var result = new ArrayList<Mesh>(meshes.size());
-        for (var i = 0; i < meshes.size(); i++) {
-            var offset = md6.meshInfos().get(i).unknown2();
-            result.add(meshes.get(i).mapJoints(j -> lookup[offset + j]));
-        }
-        return List.copyOf(result);
+        var lookup = JointRemap.invert(jointRemap.length(), jointRemap::getUnsigned);
+        return JointRemap.apply(meshes, md6.meshInfos(), Md6ModelInfo::jointOffset, slot -> lookup[slot]);
     }
 }

@@ -29,8 +29,7 @@ public final class Md6MeshReader implements AssetReader.Binary<Model, GreatCircl
         var model = Md6Mesh.read(reader);
         var skeletonKey = GreatCircleAssetID.from(model.header().skeletonName(), ResourceType.of("skeleton"));
         var skeleton = context.load(skeletonKey, Skeleton.class);
-        var boneCount = skeleton == null ? 0 : skeleton.bones().size();
-        var meshes = readMeshes(model, asset.hash(), boneCount, context);
+        var meshes = readMeshes(model, asset.hash(), context);
 
         if (readMaterials) {
             meshes = Materials.apply(context, meshes, model.meshInfos(), GreatCircleAssetID::material, Md6MeshInfo::materialName, Md6MeshInfo::meshName);
@@ -46,9 +45,9 @@ public final class Md6MeshReader implements AssetReader.Binary<Model, GreatCircl
         }
     }
 
-    private List<Mesh> readMeshes(Md6Mesh md6, long hash, int boneCount, LoadingContext context) throws IOException {
+    private List<Mesh> readMeshes(Md6Mesh md6, long hash, LoadingContext context) throws IOException {
         var meshes = readStreamedGeometry(md6, 0, hash, context);
-        return fixJointIndices(md6, meshes, boneCount);
+        return fixJointIndices(md6, meshes);
     }
 
     private List<Mesh> readStreamedGeometry(Md6Mesh md6, int lod, long hash, LoadingContext context) throws IOException {
@@ -81,25 +80,9 @@ public final class Md6MeshReader implements AssetReader.Binary<Model, GreatCircl
         }
     }
 
-    private List<Mesh> fixJointIndices(Md6Mesh md6, List<Mesh> meshes, int boneCount) {
+    private List<Mesh> fixJointIndices(Md6Mesh md6, List<Mesh> meshes) {
         var jointRemap = md6.boneInfo().jointRemap();
-
-        // This lookup table is in reverse... Nice
-        var lookup = new short[jointRemap.length()];
-        for (short i = 0; i < jointRemap.length(); i++) {
-            lookup[jointRemap.getUnsigned(i)] = i;
-        }
-
-        var result = new ArrayList<Mesh>(meshes.size());
-        for (var i = 0; i < meshes.size(); i++) {
-            var offset = md6.meshInfos().get(i).unknown2();
-            result.add(meshes.get(i).mapJoints(j -> {
-                var index = offset + j;
-                // abgal_wear_base made me do this
-                var joint = index < lookup.length ? lookup[index] : 0;
-                return boneCount == 0 || joint < boneCount ? joint : 0;
-            }));
-        }
-        return List.copyOf(result);
+        var lookup = JointRemap.invert(jointRemap.length(), jointRemap::getUnsigned);
+        return JointRemap.apply(meshes, md6.meshInfos(), Md6MeshInfo::jointOffset, slot -> lookup[slot]);
     }
 }

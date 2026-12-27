@@ -87,29 +87,23 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, DarkAgesA
 
     private List<Mesh> fixJointIndices(Md6Model md6, List<Mesh> meshes) {
         var joints = resolveJoints(md6.header());
-
-        var result = new ArrayList<Mesh>(meshes.size());
-        for (var i = 0; i < meshes.size(); i++) {
-            var offset = md6.meshInfos().get(i).lodInfos().getFirst().unknown4();
-            result.add(meshes.get(i).mapJoints(j -> joints[offset + j]));
-        }
-        return List.copyOf(result);
+        return JointRemap.apply(meshes, md6.meshInfos(), info -> info.lodInfos().getFirst().unknown4(), slot -> joints[slot]);
     }
 
     /**
      * Build a chain of joints from the skinned joints and extra joints.
      */
     private short[] resolveJoints(Md6ModelHeader header) {
-        var skinnedJoints = header.skinnedJoints();
-        var extraJoints = header.extraJoints();
-        var skinnedJointsLen8 = skinnedJoints.length() + 7 & ~7;
+        var jointRemap = header.jointRemap();
+        var extraJointRemap = header.extraJointRemap();
+        var jointRemapLen8 = jointRemap.length() + 7 & ~7;
 
-        var resolved = new short[skinnedJointsLen8 + extraJoints.length()];
-        for (var i = 0; i < skinnedJoints.length(); i++) {
-            resolved[i] = skinnedJoints.get(i);
+        var resolved = new short[jointRemapLen8 + extraJointRemap.length()];
+        for (var i = 0; i < jointRemap.length(); i++) {
+            resolved[i] = jointRemap.get(i);
         }
-        for (var i = 0; i < extraJoints.length(); i++) {
-            resolved[skinnedJointsLen8 + i] = resolved[extraJoints.getUnsigned(i)];
+        for (var i = 0; i < extraJointRemap.length(); i++) {
+            resolved[jointRemapLen8 + i] = resolved[extraJointRemap.getUnsigned(i)];
         }
         return resolved;
     }

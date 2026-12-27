@@ -12,8 +12,8 @@ public record Md6ModelHeader(
     Vector3 maxBoundsExpansion,
     boolean remapForSkinning,
     String unknown,
-    Shorts skinnedJoints,
-    Shorts extraJoints,
+    Shorts jointRemap,
+    Shorts extraJointRemap,
     Bounds defaultBounds,
     int numLods,
     Floats maxLodDeviations,
@@ -28,8 +28,8 @@ public record Md6ModelHeader(
         var maxBoundsExpansion = Vector3.read(reader);
         var remapForSkinning = reader.readBool(BoolFormat.BYTE);
         var unknown = reader.readString(StringFormat.INT_LENGTH);
-        var skinnedJoints = reader.readShorts(reader.readShort());
-        var extraJoints = reader.readShorts(reader.readShort());
+        var jointRemap = reader.readShorts(reader.readShort());
+        var extraJointRemap = reader.readShorts(reader.readShort());
         var defaultBounds = Bounds.read(reader);
         var numLods = reader.readInt();
         var maxLodDeviations = reader.readFloats(5);
@@ -44,8 +44,8 @@ public record Md6ModelHeader(
             maxBoundsExpansion,
             remapForSkinning,
             unknown,
-            skinnedJoints,
-            extraJoints,
+            jointRemap,
+            extraJointRemap,
             defaultBounds,
             numLods,
             maxLodDeviations,
