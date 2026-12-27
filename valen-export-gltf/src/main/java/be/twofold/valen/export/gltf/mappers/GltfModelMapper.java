@@ -175,6 +175,9 @@ public abstract class GltfModelMapper {
                 .build();
 
             var bounds = calculateBounds(blendShape.values());
+            if (blendShape.indices().length() < count) {
+                bounds = bounds.combine(Bounds.EMPTY);
+            }
             var accessor = ImmutableAccessor.builder()
                 .componentType(AccessorComponentType.FLOAT)
                 .count(count)
