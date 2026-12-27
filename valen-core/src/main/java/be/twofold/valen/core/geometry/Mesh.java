@@ -20,10 +20,11 @@ public record Mesh(
     public Mesh {
         Check.nonNull(indices, "indices");
         Check.nonNegative(vertexCount, "vertexCount");
-        attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
+        Check.argument(attributes.containsKey(Semantic.POSITION), "mesh has no positions");
         attributes.forEach((semantic, buffer) -> Check.argument(
             buffer.vertexCount() == vertexCount,
             "attribute " + semantic + " has wrong vertex count"));
+        attributes = Collections.unmodifiableMap(new LinkedHashMap<>(attributes));
         skin.ifPresent(s -> Check.argument(s.vertexCount() == vertexCount, "skin has wrong vertex count"));
         blendShapes = List.copyOf(blendShapes);
     }
