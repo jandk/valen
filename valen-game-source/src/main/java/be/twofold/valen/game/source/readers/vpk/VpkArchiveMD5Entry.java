@@ -11,11 +11,11 @@ public record VpkArchiveMD5Entry(
     int count,
     Bytes md5Checksum
 ) {
-    public static VpkArchiveMD5Entry read(BinarySource source) throws IOException {
-        var archiveIndex = source.readInt();
-        var startingOffset = source.readInt();
-        var count = source.readInt();
-        var md5Checksum = source.readBytes(16);
+    public static VpkArchiveMD5Entry read(BinaryReader reader) throws IOException {
+        var archiveIndex = reader.readInt();
+        var startingOffset = reader.readInt();
+        var count = reader.readInt();
+        var md5Checksum = reader.readBytes(16);
 
         return new VpkArchiveMD5Entry(
             archiveIndex,

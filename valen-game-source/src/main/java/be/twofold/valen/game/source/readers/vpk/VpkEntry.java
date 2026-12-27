@@ -13,16 +13,16 @@ public record VpkEntry(
     int entryOffset,
     int entryLength
 ) {
-    public static VpkEntry read(BinarySource source, String extension, String directory, String filename) throws IOException {
-        var crc = source.readInt();
-        var preloadBytesLength = source.readShort();
-        var archiveIndex = source.readShort();
-        var entryOffset = source.readInt();
-        var entryLength = source.readInt();
-        source.expectShort((short) 0xFFFF);
+    public static VpkEntry read(BinaryReader reader, String extension, String directory, String filename) throws IOException {
+        var crc = reader.readInt();
+        var preloadBytesLength = reader.readShort();
+        var archiveIndex = reader.readShort();
+        var entryOffset = reader.readInt();
+        var entryLength = reader.readInt();
+        reader.expectShort((short) 0xFFFF);
 
         var preloadBytes = preloadBytesLength != 0
-            ? source.readBytes(preloadBytesLength)
+            ? reader.readBytes(preloadBytesLength)
             : Bytes.empty();
 
         var fullName = new StringBuilder();

@@ -31,16 +31,16 @@ public record VpkDirectory(
         entries = List.copyOf(entries);
     }
 
-    public static VpkDirectory read(BinarySource source) throws IOException {
-        source.expectInt(VpkHeader.MAGIC);
-        var version = VpkVersion.fromValue(source.readInt());
-        source.position(0);
+    public static VpkDirectory read(BinaryReader reader) throws IOException {
+        reader.expectInt(VpkHeader.MAGIC);
+        var version = VpkVersion.read(reader);
+        reader.position(0);
 
-        var headerBuffer = source.readBytes(version.size());
-        var header = VpkHeader.read(BinarySource.wrap(headerBuffer));
+        var headerBuffer = reader.readBytes(version.size());
+        var header = VpkHeader.read(BinaryReader.wrap(headerBuffer));
 
-        var treeBuffer = source.readBytes(header.treeSize());
-        var entries = readTree(BinarySource.wrap(treeBuffer));
+        var treeBuffer = reader.readBytes(header.treeSize());
+        var entries = readTree(BinaryReader.wrap(treeBuffer));
         if (header.version() == VpkVersion.ONE) {
             return new VpkDirectory(header, entries, List.of(), Optional.empty(), Optional.empty());
         }
@@ -48,17 +48,17 @@ public record VpkDirectory(
         if ((header.archiveMD5Size() % 28) != 0) {
             throw new IOException("archive MD5 section size is not a multiple of 28");
         }
-        var archiveMD5Buffer = source.readBytes(header.archiveMD5Size());
-        var archiveMD5Entries = BinarySource.wrap(archiveMD5Buffer)
+        var archiveMD5Buffer = reader.readBytes(header.archiveMD5Size());
+        var archiveMD5Entries = BinaryReader.wrap(archiveMD5Buffer)
             .readObjects(header.archiveMD5Size() / 28, VpkArchiveMD5Entry::read);
 
-        var otherMD5Buffer = source.readBytes(header.otherMD5Size());
-        var otherMD5 = VpkOtherMD5.read(BinarySource.wrap(otherMD5Buffer));
+        var otherMD5Buffer = reader.readBytes(header.otherMD5Size());
+        var otherMD5 = VpkOtherMD5.read(BinaryReader.wrap(otherMD5Buffer));
         if (!verifyMD5(otherMD5, headerBuffer, treeBuffer, archiveMD5Buffer)) {
             System.err.println("Failed to verify MD5 signatures");
         }
 
-        var signature = VpkSignature.read(source);
+        var signature = VpkSignature.read(reader);
         var buffers = header.signatureSize() != 20
             ? List.of(headerBuffer, treeBuffer, archiveMD5Buffer, otherMD5Buffer)
             : List.of(otherMD5.wholeFileChecksum());
@@ -75,12 +75,12 @@ public record VpkDirectory(
         );
     }
 
-    private static List<VpkEntry> readTree(BinarySource source) throws IOException {
+    private static List<VpkEntry> readTree(BinaryReader reader) throws IOException {
         var entries = new ArrayList<VpkEntry>();
-        for (String extension; !(extension = source.readString(StringFormat.NULL_TERM)).isEmpty(); ) {
-            for (String directory; !(directory = source.readString(StringFormat.NULL_TERM)).isEmpty(); ) {
-                for (String filename; !(filename = source.readString(StringFormat.NULL_TERM)).isEmpty(); ) {
-                    entries.add(VpkEntry.read(source, extension, directory, filename));
+        for (String extension; !(extension = reader.readString(StringFormat.NULL_TERM)).isEmpty(); ) {
+            for (String directory; !(directory = reader.readString(StringFormat.NULL_TERM)).isEmpty(); ) {
+                for (String filename; !(filename = reader.readString(StringFormat.NULL_TERM)).isEmpty(); ) {
+                    entries.add(VpkEntry.read(reader, extension, directory, filename));
                 }
             }
         }
@@ -111,11 +111,8 @@ public record VpkDirectory(
         MD5.update(archiveMD5Buffer.asBuffer());
         MD5.update(otherMD5.treeChecksum().asBuffer());
         MD5.update(otherMD5.archiveMD5Checksum().asBuffer());
-        if (!otherMD5.wholeFileChecksum().equals(Bytes.wrap(MD5.digest()))) {
-            return false;
-        }
 
-        return true;
+        return otherMD5.wholeFileChecksum().equals(Bytes.wrap(MD5.digest()));
     }
 
     private static boolean verifySignature(

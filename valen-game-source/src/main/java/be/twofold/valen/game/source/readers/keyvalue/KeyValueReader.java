@@ -16,8 +16,8 @@ public final class KeyValueReader implements AssetReader.Binary<KeyValue, Source
     }
 
     @Override
-    public KeyValue read(BinarySource source, SourceAsset asset, LoadingContext context) throws IOException {
-        var string = source.readString(Math.toIntExact(source.size()));
+    public KeyValue read(BinaryReader reader, SourceAsset asset, LoadingContext context) throws IOException {
+        var string = reader.readString(Math.toIntExact(reader.size()));
         return KeyValue.parse(string);
     }
 }

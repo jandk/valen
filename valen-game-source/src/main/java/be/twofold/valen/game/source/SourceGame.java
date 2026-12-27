@@ -48,7 +48,7 @@ public final class SourceGame implements Game {
             .distinct()
             .toList();
 
-        var sources = new HashMap<Path, BinarySource>();
+        var sources = new HashMap<Path, BinaryReader>();
         var assets = new ArrayList<SourceAsset>();
         for (var searchPath : searchPaths) {
             if (searchPath.getFileName().toString().endsWith(".vpk")) {

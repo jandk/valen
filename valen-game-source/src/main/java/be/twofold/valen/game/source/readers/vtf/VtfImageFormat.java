@@ -46,8 +46,8 @@ public enum VtfImageFormat implements ValueEnum<Integer> {
         this.value = value;
     }
 
-    public static VtfImageFormat read(BinarySource source) throws IOException {
-        int value = source.readInt();
+    public static VtfImageFormat read(BinaryReader reader) throws IOException {
+        int value = reader.readInt();
         return ValueEnum.fromValue(VtfImageFormat.class, value);
     }
 
@@ -73,14 +73,6 @@ public enum VtfImageFormat implements ValueEnum<Integer> {
             case RGBA16161616F -> TextureFormat.R16G16B16A16_SFLOAT;
             case RGBA16161616 -> TextureFormat.R16G16B16A16_UNORM;
             default -> throw new UnsupportedOperationException("VTF texture format not supported: " + name());
-        };
-    }
-
-    public int blockSize() {
-        return switch (this) {
-            case DXT1, DXT1_ONEBITALPHA -> 8;
-            case DXT3, DXT5 -> 16;
-            default -> 0;
         };
     }
 }

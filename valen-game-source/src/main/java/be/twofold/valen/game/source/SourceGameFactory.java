@@ -8,6 +8,16 @@ import java.util.*;
 
 public final class SourceGameFactory implements GameFactory<SourceGame> {
     @Override
+    public String displayName() {
+        return "Half-Life 2";
+    }
+
+    @Override
+    public int steamAppId() {
+        return 220;
+    }
+
+    @Override
     public Set<String> executableNames() {
         return Set.of("hl2.exe", "tf2.exe");
     }

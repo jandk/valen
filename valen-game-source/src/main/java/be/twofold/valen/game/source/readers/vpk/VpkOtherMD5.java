@@ -10,10 +10,10 @@ public record VpkOtherMD5(
     Bytes archiveMD5Checksum,
     Bytes wholeFileChecksum
 ) {
-    public static VpkOtherMD5 read(BinarySource source) throws IOException {
-        var treeChecksum = source.readBytes(16);
-        var archiveMD5Checksum = source.readBytes(16);
-        var wholeFileChecksum = source.readBytes(16);
+    public static VpkOtherMD5 read(BinaryReader reader) throws IOException {
+        var treeChecksum = reader.readBytes(16);
+        var archiveMD5Checksum = reader.readBytes(16);
+        var wholeFileChecksum = reader.readBytes(16);
 
         return new VpkOtherMD5(
             treeChecksum,

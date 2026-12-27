@@ -9,9 +9,9 @@ public record Vtf(
     VtfHeader header,
     List<VtfResourceEntry> resources
 ) {
-    public static Vtf read(BinarySource source) throws IOException {
-        var header = VtfHeader.read(source);
-        var resources = source.readObjects(header.numResources(), VtfResourceEntry::read);
+    public static Vtf read(BinaryReader reader) throws IOException {
+        var header = VtfHeader.read(reader);
+        var resources = reader.readObjects(header.numResources(), VtfResourceEntry::read);
 
         return new Vtf(
             header,

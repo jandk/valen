@@ -25,36 +25,36 @@ public record VtfHeader(
     short depth,
     int numResources
 ) {
-    public static VtfHeader read(BinarySource source) throws IOException {
-        source.expectInt(0x00465456);
-        var majorVersion = source.readInt();
-        var minorVersion = source.readInt();
-        var headerSize = source.readInt();
-        var width = source.readShort();
-        var height = source.readShort();
-        var flags = VtfFlags.fromValue(source.readInt());
-        var frames = source.readShort();
-        var firstFrame = source.readShort();
-        source.skip(4);
-        var reflectivity = Vector3.read(source);
-        source.skip(4);
-        var bumpmapScale = source.readFloat();
-        var highResImageFormat = VtfImageFormat.read(source);
-        var mipmapCount = source.readByte();
-        var lowResImageFormat = VtfImageFormat.read(source);
-        var lowResImageWidth = source.readByte();
-        var lowResImageHeight = source.readByte();
+    public static VtfHeader read(BinaryReader reader) throws IOException {
+        reader.expectInt(0x00465456);
+        var majorVersion = reader.readInt();
+        var minorVersion = reader.readInt();
+        var headerSize = reader.readInt();
+        var width = reader.readShort();
+        var height = reader.readShort();
+        var flags = VtfFlags.read(reader);
+        var frames = reader.readShort();
+        var firstFrame = reader.readShort();
+        reader.skip(4);
+        var reflectivity = Vector3.read(reader);
+        reader.skip(4);
+        var bumpmapScale = reader.readFloat();
+        var highResImageFormat = VtfImageFormat.read(reader);
+        var mipmapCount = reader.readByte();
+        var lowResImageFormat = VtfImageFormat.read(reader);
+        var lowResImageWidth = reader.readByte();
+        var lowResImageHeight = reader.readByte();
 
         short depth = 1;
         if (minorVersion >= 2) {
-            depth = source.readShort();
+            depth = reader.readShort();
         }
 
         var numResources = 0;
         if (minorVersion >= 3) {
-            source.expectZeros(3);
-            numResources = source.readInt();
-            source.expectZeros(8);
+            reader.expectZeros(3);
+            numResources = reader.readInt();
+            reader.expectZeros(8);
         }
 
         return new VtfHeader(

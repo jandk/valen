@@ -1,6 +1,11 @@
 package be.twofold.valen.game.source.readers.vpk;
 
-public enum VpkVersion {
+import wtf.reversed.toolbox.io.*;
+import wtf.reversed.toolbox.util.*;
+
+import java.io.*;
+
+public enum VpkVersion implements ValueEnum<Integer> {
     ONE(1, 12),
     TWO(2, 28),
     ;
@@ -13,16 +18,16 @@ public enum VpkVersion {
         this.size = size;
     }
 
+    public static VpkVersion read(BinaryReader reader) throws IOException {
+        return ValueEnum.fromValue(VpkVersion.class, reader.readInt());
+    }
+
     public int size() {
         return size;
     }
 
-    public static VpkVersion fromValue(int value) {
-        for (var version : values()) {
-            if (version.value == value) {
-                return version;
-            }
-        }
-        throw new UnsupportedOperationException("Unknown VPK version: " + value);
+    @Override
+    public Integer value() {
+        return value;
     }
 }

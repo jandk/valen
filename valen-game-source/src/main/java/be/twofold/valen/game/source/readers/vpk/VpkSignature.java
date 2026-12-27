@@ -9,20 +9,20 @@ public record VpkSignature(
     Bytes publicKey,
     Bytes signature
 ) {
-    public static VpkSignature read(BinarySource source) throws IOException {
+    public static VpkSignature read(BinaryReader reader) throws IOException {
         Bytes publicKey, signature;
-        int publicKeySize = source.readInt();
+        int publicKeySize = reader.readInt();
         if (publicKeySize == VpkHeader.MAGIC) {
-            source.expectInt(1);
-            publicKeySize = source.readInt();
-            int signatureSize = source.readInt();
-            source.expectInt(0);
+            reader.expectInt(1);
+            publicKeySize = reader.readInt();
+            int signatureSize = reader.readInt();
+            reader.expectInt(0);
 
-            publicKey = source.readBytes(publicKeySize);
-            signature = source.readBytes(signatureSize);
+            publicKey = reader.readBytes(publicKeySize);
+            signature = reader.readBytes(signatureSize);
         } else {
-            publicKey = source.readBytes(publicKeySize);
-            signature = source.readBytes(source.readInt());
+            publicKey = reader.readBytes(publicKeySize);
+            signature = reader.readBytes(reader.readInt());
         }
 
         return new VpkSignature(

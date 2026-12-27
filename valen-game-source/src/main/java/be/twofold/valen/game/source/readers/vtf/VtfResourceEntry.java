@@ -9,11 +9,16 @@ public record VtfResourceEntry(
     byte flags,
     int offset
 ) {
-    public static VtfResourceEntry read(BinarySource source) throws IOException {
-        var tag = VtfResourceTag.fromValue(source.readBytes(3));
-        var flags = source.readByte();
-        var offset = source.readInt();
-        return new VtfResourceEntry(tag, flags, offset);
+    public static VtfResourceEntry read(BinaryReader reader) throws IOException {
+        var tag = VtfResourceTag.fromValue(reader.readBytes(3));
+        var flags = reader.readByte();
+        var offset = reader.readInt();
+
+        return new VtfResourceEntry(
+            tag,
+            flags,
+            offset
+        );
     }
 
     public boolean hasData() {

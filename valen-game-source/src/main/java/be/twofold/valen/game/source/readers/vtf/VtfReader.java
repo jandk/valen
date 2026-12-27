@@ -18,22 +18,22 @@ public final class VtfReader implements AssetReader.Binary<Texture, SourceAsset>
     }
 
     @Override
-    public Texture read(BinarySource source, SourceAsset asset, LoadingContext context) throws IOException {
-        var vtf = Vtf.read(source);
+    public Texture read(BinaryReader reader, SourceAsset asset, LoadingContext context) throws IOException {
+        var vtf = Vtf.read(reader);
         var header = vtf.header();
 
         var highRes = vtf.resources().stream()
             .filter(r -> r.tag() == VtfResourceTag.HIGH_RES)
             .findFirst();
 
-        source.position(header.headerSize());
+        reader.position(header.headerSize());
         if (highRes.isPresent()) {
-            source.position(highRes.get().offset());
+            reader.position(highRes.get().offset());
         } else if (header.lowResImageFormat() != VtfImageFormat.UNKNOWN) {
             var lowResSize = header.lowResImageFormat()
                 .toTextureFormat(false)
                 .surfaceSize(header.lowResImageWidth(), header.lowResImageHeight(), 1);
-            source.skip(lowResSize);
+            reader.skip(lowResSize);
         }
 
         boolean srgb = header.flags().contains(VtfFlags.TEXTUREFLAGS_SRGB);
@@ -54,11 +54,11 @@ public final class VtfReader implements AssetReader.Binary<Texture, SourceAsset>
             for (int frame = 0; frame < frames; frame++) {
                 for (int face = 0; face < faces; face++) {
                     if (face == 6) {
-                        source.skip(mipSize);
+                        reader.skip(mipSize);
                         continue;
                     }
                     int index = face * mips + mip;
-                    surfaces[index] = new Surface(format, mipWidth, mipHeight, mipDepth, source.readBytes(mipSize));
+                    surfaces[index] = new Surface(format, mipWidth, mipHeight, mipDepth, reader.readBytes(mipSize));
                 }
             }
         }
@@ -76,7 +76,7 @@ public final class VtfReader implements AssetReader.Binary<Texture, SourceAsset>
 
     @Override
     public Optional<Meta.Node> readMetadata(SourceAsset asset, LoadingContext context) throws IOException {
-        try (var source = BinarySource.wrap(context.open(asset.location()))) {
+        try (var source = BinaryReader.wrap(context.open(asset.location()))) {
             var vtf = Vtf.read(source);
             return Optional.of(Meta.build(MethodHandles.lookup(), vtf));
         }

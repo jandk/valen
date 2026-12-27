@@ -12,7 +12,7 @@ import java.text.*;
 import java.util.*;
 
 public record VpkIndex(
-    Map<Path, BinarySource> sources,
+    Map<Path, BinaryReader> sources,
     List<SourceAsset> assets
 ) {
     private static final Logger LOGGER = LoggerFactory.getLogger(VpkIndex.class);
@@ -26,8 +26,8 @@ public record VpkIndex(
     public static VpkIndex build(Path path) throws IOException {
         LOGGER.info("Loading VPK directory from {}", path);
 
-        var source = BinarySource.open(path);
-        var directory = VpkDirectory.read(source);
+        var reader = BinaryReader.open(path);
+        var directory = VpkDirectory.read(reader);
 
         var maxArchiveIndex = directory.entries().stream()
             .mapToInt(VpkEntry::archiveIndex)
@@ -36,13 +36,13 @@ public record VpkIndex(
 
         var template = path.getFileName().toString().replace("_dir.vpk", "");
         var vpkPaths = new ArrayList<Path>();
-        var sources = new HashMap<Path, BinarySource>();
-        sources.put(path, source);
+        var sources = new HashMap<Path, BinaryReader>();
+        sources.put(path, reader);
         for (int i = 0; i <= maxArchiveIndex; i++) {
             var vpkPath = path.getParent().resolve(template + "_" + FORMAT.format(i) + ".vpk");
             LOGGER.info("  Loading {}", vpkPath);
             vpkPaths.add(vpkPath);
-            sources.put(vpkPath, BinarySource.open(vpkPath));
+            sources.put(vpkPath, BinaryReader.open(vpkPath));
         }
 
         var assets = directory.entries().stream()

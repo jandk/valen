@@ -14,20 +14,20 @@ public record VpkHeader(
 ) {
     public static final int MAGIC = 0x55AA1234;
 
-    public static VpkHeader read(BinarySource source) throws IOException {
-        source.expectInt(MAGIC);
-        var version = VpkVersion.fromValue(source.readInt());
-        var treeSize = source.readInt();
+    public static VpkHeader read(BinaryReader reader) throws IOException {
+        reader.expectInt(MAGIC);
+        var version = VpkVersion.read(reader);
+        var treeSize = reader.readInt();
 
         int fileDataSize = 0;
         int archiveMD5Size = 0;
         int otherMD5Size = 0;
         int signatureSize = 0;
         if (version == VpkVersion.TWO) {
-            fileDataSize = source.readInt();
-            archiveMD5Size = source.readInt();
-            otherMD5Size = source.readInt();
-            signatureSize = source.readInt();
+            fileDataSize = reader.readInt();
+            archiveMD5Size = reader.readInt();
+            otherMD5Size = reader.readInt();
+            signatureSize = reader.readInt();
         }
 
         return new VpkHeader(

@@ -1,7 +1,9 @@
 package be.twofold.valen.game.source.readers.vtf;
 
+import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
+import java.io.*;
 import java.util.*;
 
 public enum VtfFlags implements FlagEnum {
@@ -48,8 +50,8 @@ public enum VtfFlags implements FlagEnum {
         this.value = value;
     }
 
-    public static Set<VtfFlags> fromValue(int value) {
-        return FlagEnum.fromValue(VtfFlags.class, value);
+    public static Set<VtfFlags> read(BinaryReader reader) throws IOException {
+        return FlagEnum.fromValue(VtfFlags.class, reader.readInt());
     }
 
     @Override
