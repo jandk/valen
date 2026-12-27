@@ -3,16 +3,19 @@ package be.twofold.valen.game.idtech.geometry;
 import be.twofold.valen.core.geometry.*;
 import be.twofold.valen.core.geometry.read.*;
 import wtf.reversed.toolbox.io.*;
+import wtf.reversed.toolbox.util.*;
 
 import java.io.*;
 import java.util.*;
 import java.util.stream.*;
 
 public final class GeometryReader {
+    private GeometryReader() {
+    }
 
-    public static Mesh readEmbeddedMesh(BinaryReader reader, LodInfo lodInfo) throws IOException {
+    public static Mesh readEmbeddedMesh(BinaryReader reader, LodInfo surface) throws IOException {
         var masks = GeometryVertexMask.FixedOrder.stream()
-            .filter(mask -> (lodInfo.vertexMask() & mask.mask()) == mask.mask())
+            .filter(mask -> (surface.vertexMask() & mask.mask()) == mask.mask())
             .toList();
 
         var stride = masks.stream()
@@ -20,96 +23,104 @@ public final class GeometryReader {
             .sum();
 
         var offset = 0;
-        var texCoordSets = GeometryVertexMask.texCoordSets(masks);
-        var builder = MeshFormat.builder(lodInfo.numFaces() * 3, lodInfo.numVertices());
+        var streams = new LinkedHashMap<GeometryVertexMask, VertexStream>();
         for (var mask : masks) {
-            buildAccessors(offset, stride, mask, lodInfo, SkinningMode.None, texCoordSets, builder);
+            streams.put(mask, new VertexStream(offset, stride));
             offset += mask.size();
         }
 
-        offset += stride * (lodInfo.numVertices() - 1);
-        builder.indices(offset, Short.BYTES, AttributeReader.readShortAsInts());
-
-        // Accessor offsets are absolute, and embedded geometry starts wherever the header left
-        // off, so hand the reader a slice that begins at the vertex data.
-        var length = offset + lodInfo.numFaces() * 3L * Short.BYTES;
-        return new MeshReader(true)
-            .readMesh(reader.readSlice(length), builder.build());
+        var indexOffset = stride * surface.numVertices();
+        var length = indexOffset + surface.numIndices() * Short.BYTES;
+        return readMesh(reader.readSlice(length), surface, SkinningMode.None, streams, indexOffset);
     }
 
-    public static List<Mesh> readStreamedMesh(
-        BinaryReader reader,
-        List<LodInfo> lods,
-        List<? extends GeoMemoryLayout> layouts,
-        boolean animated
-    ) {
-        var offsetsByLayout = layouts.stream().collect(Collectors.toUnmodifiableMap(
-            GeoMemoryLayout::combinedVertexMask,
-            layout -> new Offsets(
-                layout.indexOffset(),
-                layout.vertexOffsets().stream().limit(layout.numVertexStreams()).toArray()
-            )));
+    public static List<Mesh> readStreamedMeshes7(BinaryReader reader, List<LodInfo> surfaces, List<? extends GeoMemoryLayout> layouts, boolean animated) {
+        var cursors = layouts.stream().collect(Collectors.toUnmodifiableMap(
+            GeoMemoryLayout::combinedVertexMask, LayoutCursor::new));
+        var skinningMode = animated ? SkinningMode.Fixed4 : SkinningMode.None;
 
         var meshes = new ArrayList<Mesh>();
-        for (var lodInfo : lods) {
-            for (var layout : layouts) {
-                if (lodInfo.vertexMask() != layout.combinedVertexMask()) {
-                    continue;
-                }
+        for (var surface : surfaces) {
+            var cursor = cursors.get(surface.vertexMask());
+            Check.state(cursor != null, () -> "No memory layout for vertex mask " + Integer.toHexString(surface.vertexMask()));
 
-                var offsets = offsetsByLayout.get(layout.combinedVertexMask());
-                var skinningMode = animated ? SkinningMode.Fixed4 : SkinningMode.None;
-                var masks = IntStream.range(0, layout.numVertexStreams())
-                    .mapToObj(v -> GeometryVertexMask.from(layout.vertexMasks().get(v)))
-                    .toList();
-                var texCoordSets = GeometryVertexMask.texCoordSets(masks);
-                var builder = MeshFormat.builder(lodInfo.numFaces() * 3, lodInfo.numVertices());
-                for (var v = 0; v < masks.size(); v++) {
-                    var mask = masks.get(v);
-                    buildAccessors(offsets.vertexOffsets[v], mask.size(), mask, lodInfo, skinningMode, texCoordSets, builder);
-                    offsets.vertexOffsets[v] += lodInfo.numVertices() * mask.size();
-                }
-
-                builder.indices(offsets.indexOffset, Short.BYTES, AttributeReader.readShortAsInts());
-                offsets.indexOffset += lodInfo.numFaces() * 3 * Short.BYTES;
-
-                var mesh = new MeshReader(true).readMesh(reader, builder.build());
-                meshes.add(mesh);
+            var streams = new LinkedHashMap<GeometryVertexMask, VertexStream>();
+            for (int v = 0; v < cursor.masks.size(); v++) {
+                var mask = cursor.masks.get(v);
+                streams.put(mask, new VertexStream(cursor.vertexOffsets[v], mask.size()));
+                cursor.vertexOffsets[v] += surface.numVertices() * mask.size();
             }
+
+            meshes.add(readMesh(reader, surface, skinningMode, streams, cursor.indexOffset));
+            cursor.indexOffset += surface.numIndices() * Short.BYTES;
         }
         return meshes;
     }
 
-    public static List<Mesh> readStreamedMesh(
-        BinaryReader reader,
-        List<LodInfo> lods,
-        boolean animated
-    ) {
-        var offset = 0;
+    public static List<Mesh> readStreamedMeshes8(BinaryReader reader, List<LodInfo> surfaces, boolean animated) {
         var meshes = new ArrayList<Mesh>();
-        for (LodInfo lod : lods) {
-            int lodOffset = 0;
-            var masks = GeometryVertexMask.fromMultiple(lod.vertexMask());
+        var surfaceStart = 0;
+        for (var surface : surfaces) {
+            var masks = GeometryVertexMask.fromMultiple(surface.vertexMask());
             var skinningMode = mapSkinningMode(masks, animated);
-            var texCoordSets = GeometryVertexMask.texCoordSets(masks);
-            var builder = MeshFormat.builder(lod.numFaces() * 3, lod.numVertices());
+
+            var offset = 0;
+            var streams = new LinkedHashMap<GeometryVertexMask, VertexStream>();
             for (var mask : masks) {
-                int maskSize = mask.size();
-                int aligner = maskSize == 0 ? 0 : (maskSize - lodOffset % maskSize) % maskSize;
-                int bufferOffset = aligner + lodOffset;
-                buildAccessors(offset + bufferOffset, maskSize, mask, lod, skinningMode, texCoordSets, builder);
-                lodOffset = lod.numVertices() * maskSize + bufferOffset;
+                offset = alignUp(offset, mask.size());
+                streams.put(mask, new VertexStream(surfaceStart + offset, mask.size()));
+                offset += surface.numVertices() * mask.size();
             }
 
-            builder.indices(offset + lodOffset, Short.BYTES, AttributeReader.readShortAsInts());
-            lodOffset += lod.numFaces() * 3 * Short.BYTES;
-            offset = (offset + lodOffset + 7) & ~7;
-
-            meshes.add(new MeshReader(true)
-                .readMesh(reader, builder.build()));
+            offset = alignUp(offset, Short.BYTES);
+            meshes.add(readMesh(reader, surface, skinningMode, streams, surfaceStart + offset));
+            offset += surface.numIndices() * Short.BYTES;
+            surfaceStart = alignUp(surfaceStart + offset, 8);
         }
 
         return meshes;
+    }
+
+    private static Mesh readMesh(
+        BinaryReader reader, LodInfo surface, SkinningMode skinningMode,
+        Map<GeometryVertexMask, VertexStream> streams, int indexOffset
+    ) {
+        var texCoordSets = GeometryVertexMask.texCoordSets(streams.keySet());
+        var builder = MeshFormat.builder(surface.numIndices(), surface.numVertices());
+        streams.forEach((mask, stream) ->
+            buildAccessors(stream.offset(), stream.stride(), mask, surface, skinningMode, texCoordSets, builder));
+        builder.indices(indexOffset, Short.BYTES, AttributeReader.readShortAsInts());
+
+        var influence = surface.maxInfluence();
+        var normalTangent = streams.get(GeometryVertexMask.NORMAL_TANGENT);
+        switch (skinningMode) {
+            case None -> {
+            }
+            case Fixed4 -> {
+                // TODO: Great Circle deform models with 7 influences
+                if (influence == 4) {
+                    SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.COLOR));
+                }
+            }
+            case Skinning1 -> SkinReader.describeRigid(builder, normalTangent);
+            case Skinning4 ->
+                SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.SKINNING_4));
+            case Skinning6 ->
+                SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.SKINNING_6));
+            case Skinning8 ->
+                SkinReader.describe(builder, influence, normalTangent, streams.get(GeometryVertexMask.SKINNING_8));
+        }
+
+        var mesh = new MeshReader(true).readMesh(reader, builder.build());
+        return SkinReader.combine(mesh);
+    }
+
+    private static int alignUp(int value, int alignment) {
+        if (alignment == 0) {
+            return value;
+        }
+        var remainder = value % alignment;
+        return remainder == 0 ? value : value + alignment - remainder;
     }
 
     private static SkinningMode mapSkinningMode(List<GeometryVertexMask> masks, boolean animated) {
@@ -128,72 +139,45 @@ public final class GeometryReader {
         }
     }
 
-    @SuppressWarnings("SwitchStatementWithTooFewBranches")
-    private static MeshFormat.Builder buildAccessors(int offset, int stride, GeometryVertexMask mask, LodInfo lodInfo, SkinningMode skinningMode, Map<GeometryVertexMask, Integer> texCoordSets, MeshFormat.Builder builder) {
-        return switch (mask) {
+    private static void buildAccessors(int offset, int stride, GeometryVertexMask mask, LodInfo surface, SkinningMode skinningMode, Map<GeometryVertexMask, Integer> texCoordSets, MeshFormat.Builder builder) {
+        switch (mask) {
             case POSITION_SHORT ->
-                builder.positions(offset, stride, IdTechGeoReader.readPackedPosition(lodInfo.vertexScale(), lodInfo.vertexOffset()));
+                builder.positions(offset, stride, IdTechGeoReader.readPackedPosition(surface.vertexScale(), surface.vertexOffset()));
             case POSITION ->
-                builder.positions(offset, stride, AttributeReader.readVector3(lodInfo.vertexScale(), lodInfo.vertexOffset()));
-            case NORMAL_TANGENT -> {
-                builder
-                    .normals(offset, stride, IdTechGeoReader.readPackedNormal())
-                    .tangents(offset, stride, IdTechGeoReader.readPackedTangent());
-                yield switch (skinningMode) {
-                    case None -> builder;
-                    case Skinning1 -> builder.joints(offset, stride, 1, IdTechGeoReader.readBone1());
-                    case Fixed4 -> builder.weights(offset, stride, 4, IdTechGeoReader.readWeights(4));
-                    case Skinning4, Skinning6, Skinning8 -> {
-                        var influence = lodInfo.maxInfluence();
-                        yield packedWeightCount(influence) == 0
-                            ? builder
-                            : builder.weights(offset, stride, 4, IdTechGeoReader.readWeights(influence));
-                    }
-                };
-            }
+                builder.positions(offset, stride, AttributeReader.readVector3(surface.vertexScale(), surface.vertexOffset()));
+            case NORMAL_TANGENT -> builder
+                .normals(offset, stride, IdTechGeoReader.readPackedNormal())
+                .tangents(offset, stride, IdTechGeoReader.readPackedTangent());
             case MATERIAL_UV, MATERIAL_UV1, MATERIAL_UV2 ->
-                builder.texCoords(texCoordSets.get(mask), offset, stride, AttributeReader.readVector2(lodInfo.uvScale(), lodInfo.uvOffset()));
-            case LIGHTMAP_UV -> skinningMode == SkinningMode.None
-                ? builder.texCoords(texCoordSets.get(mask), offset, stride, AttributeReader.readVector2(lodInfo.uvScale(), lodInfo.uvOffset()))
-                : builder;
-            case MATERIAL_UV_SHORT, MATERIAL_UV1_SHORT, LIGHTMAP_UV_SHORT, MATERIAL_UV2_SHORT ->
-                builder.texCoords(texCoordSets.get(mask), offset, stride, IdTechGeoReader.readPackedUV(lodInfo.uvScale(), lodInfo.uvOffset()));
-            case COLOR -> switch (skinningMode) {
-                case Fixed4 -> builder.joints(offset, stride, 4, AttributeReader.copyBytesAsShorts(4));
-                default -> builder.colors(0, offset, stride, AttributeReader.copyBytes(4));
-            };
-            case MATERIALS -> builder;
-            case SKINNING_1 -> switch (skinningMode) {
-                case None -> builder;
-                default -> builder.weights(offset, stride, 1, (_, dst, offset0) -> dst.set(offset0, 1.0f));
-            };
-            case SKINNING_4, SKINNING_6, SKINNING_8 -> {
-                var influence = lodInfo.maxInfluence();
-                var extra = extraWeightCount(influence);
-                builder.joints(offset, stride, influence, AttributeReader.copyBytesAsShorts(influence));
-                yield extra == 0 ? builder : builder.custom(
-                    "W", offset + influence, stride, extra,
-                    AttributeReader.copyBytesAsFloats(extra), ComponentType.FLOAT, ElementType.SCALAR);
+                builder.texCoords(texCoordSets.get(mask), offset, stride, AttributeReader.readVector2(surface.uvScale(), surface.uvOffset()));
+            case LIGHTMAP_UV -> {
+                if (skinningMode == SkinningMode.None) {
+                    builder.texCoords(texCoordSets.get(mask), offset, stride, AttributeReader.readVector2(surface.uvScale(), surface.uvOffset()));
+                }
             }
-        };
+            case MATERIAL_UV_SHORT, MATERIAL_UV1_SHORT, LIGHTMAP_UV_SHORT, MATERIAL_UV2_SHORT ->
+                builder.texCoords(texCoordSets.get(mask), offset, stride, IdTechGeoReader.readPackedUV(surface.uvScale(), surface.uvOffset()));
+            case COLOR -> {
+                if (skinningMode != SkinningMode.Fixed4) {
+                    builder.colors(0, offset, stride, AttributeReader.copyBytes(4));
+                }
+            }
+        }
     }
 
-    public static int packedWeightCount(int influence) {
-        return influence >= 4 && influence % 2 == 0 ? 3 : 0;
-    }
-
-    public static int extraWeightCount(int influence) {
-        var trailing = influence <= 2 ? 0 : (influence % 2 == 0 ? 3 : 1);
-        return Math.max(0, influence - 1 - trailing);
-    }
-
-    private static final class Offsets {
-        private int indexOffset;
+    private static final class LayoutCursor {
+        private final List<GeometryVertexMask> masks;
         private final int[] vertexOffsets;
+        private int indexOffset;
 
-        private Offsets(int indexOffset, int[] vertexOffsets) {
-            this.indexOffset = indexOffset;
-            this.vertexOffsets = vertexOffsets;
+        private LayoutCursor(GeoMemoryLayout layout) {
+            this.masks = IntStream.range(0, layout.numVertexStreams())
+                .mapToObj(v -> GeometryVertexMask.from(layout.vertexMasks().get(v)))
+                .toList();
+            this.vertexOffsets = layout.vertexOffsets().stream()
+                .limit(layout.numVertexStreams())
+                .toArray();
+            this.indexOffset = layout.indexOffset();
         }
     }
 }

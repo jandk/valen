@@ -6,27 +6,27 @@ import wtf.reversed.toolbox.io.*;
 import java.io.*;
 
 public record ImageMip(
-    int mip,
-    int face,
+    int level,
+    int destZ,
     int width,
     int height,
-    int size,
+    int dataSize,
     Bytes data
 ) {
     public static ImageMip read(BinaryReader reader) throws IOException {
-        var mip = reader.readInt();
-        var face = reader.readInt();
+        var level = reader.readInt();
+        var destZ = reader.readInt();
         var width = reader.readInt();
         var height = reader.readInt();
-        var size = reader.readInt();
-        var data = reader.readBytes(size);
+        var dataSize = reader.readInt();
+        var data = reader.readBytes(dataSize);
 
         return new ImageMip(
-            mip,
-            face,
+            level,
+            destZ,
             width,
             height,
-            size,
+            dataSize,
             data
         );
     }

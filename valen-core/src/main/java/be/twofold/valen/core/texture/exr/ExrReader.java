@@ -47,7 +47,7 @@ public final class ExrReader implements AssetReader.Binary<Texture, Asset> {
         }
 
         var surface = new Surface(format, width, height, 1, Bytes.wrap(data));
-        return Texture.fromSurface(surface);
+        return Texture.of(surface);
     }
 
     private int[] mapChannels(List<Channel> channels) {

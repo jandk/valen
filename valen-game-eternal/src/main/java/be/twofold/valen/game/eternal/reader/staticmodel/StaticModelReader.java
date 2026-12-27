@@ -72,7 +72,7 @@ public final class StaticModelReader implements AssetReader.Binary<Model, Eterna
 
         var bytes = context.open(new EternalStreamLocation(streamHash, uncompressedSize));
         var reader = BinaryReader.wrap(bytes);
-        return GeometryReader.readStreamedMesh(reader, lods, layouts, false);
+        return GeometryReader.readStreamedMeshes7(reader, lods, layouts, false);
     }
 
 }

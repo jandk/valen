@@ -157,11 +157,10 @@ public final class MeshGenerator {
         }
 
         Mesh.Builder build() {
-            var positionBuffer = Floats.Mutable.copyOf(positions);
-            return Mesh.builder(Ints.Mutable.copyOf(indices, 0, indexSize), positionBuffer.length() / 3)
-                .position(positionBuffer)
-                .normal(Floats.Mutable.copyOf(normals))
-                .addTexCoord(Floats.Mutable.copyOf(texCoords));
+            return Mesh.builder(Ints.copyOf(indices, 0, indexSize), vertexSize)
+                .position(Floats.copyOf(positions, 0, vertexSize * 3))
+                .normal(Floats.copyOf(normals, 0, vertexSize * 3))
+                .addTexCoord(Floats.copyOf(texCoords, 0, vertexSize * 2));
         }
 
         private float squash(float f) {

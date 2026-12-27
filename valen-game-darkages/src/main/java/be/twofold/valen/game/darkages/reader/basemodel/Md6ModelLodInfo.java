@@ -51,6 +51,11 @@ public record Md6ModelLodInfo(
     }
 
     @Override
+    public int numIndices() {
+        return numFaces * 3;
+    }
+
+    @Override
     public int maxInfluence() {
         return influence;
     }

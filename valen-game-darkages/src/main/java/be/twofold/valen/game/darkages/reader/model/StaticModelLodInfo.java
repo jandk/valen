@@ -8,7 +8,7 @@ import java.io.*;
 
 public record StaticModelLodInfo(
     int numVertices,
-    int numEdges,
+    int numIndices,
     int unknown1,
     int unknown2,
     int unknown3,
@@ -57,11 +57,5 @@ public record StaticModelLodInfo(
             unkFloat1,
             unkFloat2
         );
-    }
-
-    @Override
-    public int numFaces() {
-        assert numEdges % 3 == 0;
-        return numEdges / 3;
     }
 }

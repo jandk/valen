@@ -26,6 +26,7 @@ public final class Guids {
             .setInt(0, (int) (high >> 32))
             .setShort(4, (short) (high >> 16))
             .setShort(6, (short) high)
-            .setLong(8, Long.reverseBytes(low));
+            .setLong(8, Long.reverseBytes(low))
+            .asReadOnly();
     }
 }

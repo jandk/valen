@@ -45,7 +45,7 @@ public final class TexturePresenter extends AbstractPresenter<TextureView> imple
         currentMip = 0;
 
         var image = renderCurrent();
-        return new TexturePayload(texture.depthOrLayers(), texture.mipCount(), image, buildStatus());
+        return new TexturePayload(texture.sliceCount(0), texture.mipCount(), image, buildStatus());
     }
 
     @Override
@@ -114,8 +114,8 @@ public final class TexturePresenter extends AbstractPresenter<TextureView> imple
      */
     private DecodedImage renderCurrent() {
         decoded = texture
-            .convertSurface(currentMip, currentSlice, TextureFormat.B8G8R8A8_SRGB, settings.isReconstructZ())
-            .getSurface(0, 0);
+            .convertSlice(currentSlice, currentMip, TextureFormat.B8G8R8A8_SRGB, settings.isReconstructZ())
+            .slice(0, 0);
         premultiplied = null;
 
         int byteCount = decoded.width() * decoded.height() * 4;
@@ -131,15 +131,14 @@ public final class TexturePresenter extends AbstractPresenter<TextureView> imple
         StringBuilder builder = new StringBuilder()
             .append(texture.format())
             .append(Constants.TS_DASH)
-            .append(Math.max(1, texture.width() >> currentMip));
+            .append(Math.max(1, texture.width() >> currentMip))
+            .append("x")
+            .append(Math.max(1, texture.height() >> currentMip));
 
-        if (texture.kind() != TextureKind.TEXTURE_1D) {
-            builder.append("x")
-                .append(Math.max(1, texture.height() >> currentMip));
-        }
         if (texture.kind() == TextureKind.TEXTURE_3D) {
-            builder.append("x")
-                .append(Math.max(1, texture.depthOrLayers() >> currentMip));
+            builder
+                .append("x")
+                .append(Math.max(1, texture.depth() >> currentMip));
         }
 
         return builder.toString();

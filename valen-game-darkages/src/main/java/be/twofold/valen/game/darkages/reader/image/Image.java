@@ -5,7 +5,6 @@ import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
 import java.util.*;
-import java.util.stream.*;
 
 public record Image(
     ImageHeader header,
@@ -15,18 +14,13 @@ public record Image(
     public static Image read(BinaryReader reader) throws IOException {
         var header = ImageHeader.read(reader);
         var mipInfos = reader.readObjects(header.totalMipCount(), ImageMipInfo::read);
-        var mipData = new Bytes[mipInfos.size()];
 
-        for (int i = header.startMip(); i < header.totalMipCount(); i++) {
+        var mipData = new Bytes[mipInfos.size()];
+        for (int i = header.numStreamedMips(); i < header.totalMipCount(); i++) {
             mipData[i] = reader.readBytes(mipInfos.get(i).decompressedSize());
         }
-        return new Image(header, mipInfos, mipData);
-    }
 
-    public int minMip() {
-        return IntStream.range(0, mipData.length)
-            .filter(i -> mipData[i] != null)
-            .findFirst()
-            .orElse(-1);
+        reader.expectEnd();
+        return new Image(header, mipInfos, mipData);
     }
 }

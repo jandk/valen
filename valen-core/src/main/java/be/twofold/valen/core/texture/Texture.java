@@ -8,53 +8,36 @@ import java.util.*;
 import java.util.function.*;
 
 public record Texture(
-    TextureFormat format,
-    TextureKind kind,
-    int width,
-    int height,
-    int depthOrLayers,
-    List<Surface> surfaces,
+    List<List<Surface>> layers,
+    boolean cubeMap,
     UnaryOperator<ShaderNode> decorator
 ) {
     public Texture {
-        Check.nonNull(format, "format");
-        Check.nonNull(kind, "kind");
-        Check.positive(width, "width");
-        Check.positive(height, "height");
-        Check.positive(depthOrLayers, "depthOrLayers");
-        Check.nonNull(surfaces, "surfaces");
-        Check.nonEmpty(surfaces, "surfaces");
+        Check.nonEmpty(layers, "layers");
+        Check.nonEmpty(layers.getFirst(), "layers[0]");
         Check.nonNull(decorator, "decorator");
+        layers = layers.stream().map(List::copyOf).toList();
 
-        if (kind == TextureKind.TEXTURE_1D) {
-            Check.argument(height == 1, "height must be 1 for TEXTURE_1D");
-        }
-        if (kind == TextureKind.CUBE_MAP) {
-            Check.argument(depthOrLayers == 6, "depthOrLayers must be 6 for CUBE_MAP");
-        }
-
-        if (kind == TextureKind.TEXTURE_3D) {
-            for (int mip = 0; mip < surfaces.size(); mip++) {
-                checkSurface(surfaces.get(mip), format,
-                    Math.max(1, width >> mip),
-                    Math.max(1, height >> mip),
-                    Math.max(1, depthOrLayers >> mip));
-            }
-        } else {
-            Check.multipleOf(surfaces.size(), depthOrLayers, "surfaces.size()");
-
-            var mipCount = surfaces.size() / depthOrLayers;
-            for (int slice = 0; slice < depthOrLayers; slice++) {
-                for (int mip = 0; mip < mipCount; mip++) {
-                    checkSurface(surfaces.get(slice * mipCount + mip), format,
-                        Math.max(1, width >> mip),
-                        Math.max(1, height >> mip),
-                        1);
-                }
+        var first = layers.getFirst().getFirst();
+        var mipCount = layers.getFirst().size();
+        for (var layer : layers) {
+            Check.argument(layer.size() == mipCount, "All layers need the same mip count");
+            for (var mip = 0; mip < mipCount; mip++) {
+                checkSurface(layer.get(mip), first.format(),
+                    Math.max(1, first.width() >> mip),
+                    Math.max(1, first.height() >> mip),
+                    Math.max(1, first.depth() >> mip)
+                );
             }
         }
-
-        surfaces = List.copyOf(surfaces);
+        if (cubeMap) {
+            Check.argument(layers.size() == 6, "Cube maps need exactly 6 faces");
+            Check.argument(first.depth() == 1, "Cube maps can't be volumes");
+            Check.argument(first.width() == first.height(), "Cube map faces must be square");
+        }
+        if (first.depth() > 1) {
+            Check.argument(layers.size() == 1, "Volume textures can't be arrays");
+        }
     }
 
     private static void checkSurface(Surface surface, TextureFormat format, int width, int height, int depth) {
@@ -68,44 +51,83 @@ public record Texture(
             () -> String.format("Surface depth %s does not match expected %s", surface.depth(), depth));
     }
 
-    public static Texture fromSurface(Surface surface) {
-        return fromSurface(surface, UnaryOperator.identity());
+    public static Builder builder() {
+        return new Builder();
     }
 
-    public static Texture fromSurface(Surface surface, UnaryOperator<ShaderNode> decorator) {
-        var kind = surface.depth() > 1 ? TextureKind.TEXTURE_3D : TextureKind.TEXTURE_2D;
-        return new Texture(surface.format(), kind, surface.width(), surface.height(), surface.depth(), List.of(surface), decorator);
+    public static Texture of(Surface surface) {
+        return of(surface, UnaryOperator.identity());
+    }
+
+    public static Texture of(Surface surface, UnaryOperator<ShaderNode> decorator) {
+        return builder().decorator(decorator).add(0, surface).build();
+    }
+
+    public TextureFormat format() {
+        return first().format();
+    }
+
+    public int width() {
+        return first().width();
+    }
+
+    public int height() {
+        return first().height();
+    }
+
+    public int depth() {
+        return first().depth();
+    }
+
+    public int layerCount() {
+        return layers.size();
     }
 
     public int mipCount() {
-        return kind == TextureKind.TEXTURE_3D
-            ? surfaces.size()
-            : surfaces.size() / depthOrLayers;
+        return layers.getFirst().size();
+    }
+
+    public TextureKind kind() {
+        if (cubeMap) {
+            return TextureKind.CUBE_MAP;
+        }
+        return depth() > 1 ? TextureKind.TEXTURE_3D : TextureKind.TEXTURE_2D;
+    }
+
+    public Surface first() {
+        return layers.getFirst().getFirst();
+    }
+
+    public Surface surface(int layer, int mip) {
+        return layers.get(layer).get(mip);
     }
 
     public int sliceCount(int mip) {
-        return kind == TextureKind.TEXTURE_3D
-            ? Math.max(1, depthOrLayers >> mip)
-            : depthOrLayers;
+        return kind() == TextureKind.TEXTURE_3D
+            ? surface(0, mip).depth()
+            : layerCount();
     }
 
-    public Surface getSurface(int mip, int slice) {
-        Check.index(mip, mipCount());
+    public Surface slice(int slice, int mip) {
         Check.index(slice, sliceCount(mip));
+        return kind() == TextureKind.TEXTURE_3D
+            ? surface(0, mip).slice(slice)
+            : surface(slice, mip);
+    }
 
-        if (kind == TextureKind.TEXTURE_3D) {
-            var mipSurface = surfaces.get(mip);
-            var sliceSize = format.surfaceSize(mipSurface.width(), mipSurface.height(), 1);
-            var sliceData = mipSurface.data().slice(slice * sliceSize, sliceSize);
-            return new Surface(format, mipSurface.width(), mipSurface.height(), 1, sliceData);
-        }
-        return surfaces.get(slice * mipCount() + mip);
+    public Texture convertSlice(int slice, int mip, TextureFormat dstFormat, boolean reconstructZ) {
+        return of(slice(slice, mip), decorator).convert(dstFormat, reconstructZ);
+    }
+
+    public Texture firstSliceOnly() {
+        return of(slice(0, 0), decorator);
     }
 
     public Texture convert(TextureFormat dstFormat, boolean reconstructZ) {
+        var format = format();
         var source = ShaderNode.source();
         var current = decorator.apply(source);
-        if (dstFormat == format && (format.isCompressed() || current == source)) {
+        if (format == dstFormat && (format.isCompressed() || current == source)) {
             return this;
         }
 
@@ -121,18 +143,42 @@ public record Texture(
         }
 
         var shader = Shader.of(current, dstFormat);
-        var surfaces = this.surfaces.stream()
-            .map(surface -> shader.execute(source.bind(surface)))
+        var layers = this.layers.stream()
+            .map(mips -> mips.stream()
+                .map(surface -> shader.execute(source.bind(surface)))
+                .toList())
             .toList();
-        return new Texture(dstFormat, kind, width, height, depthOrLayers, surfaces, UnaryOperator.identity());
+        return new Texture(layers, cubeMap, UnaryOperator.identity());
     }
 
-    public Texture convertSurface(int mip, int slice, TextureFormat dstFormat, boolean reconstructZ) {
-        return fromSurface(getSurface(mip, slice), decorator)
-            .convert(dstFormat, reconstructZ);
-    }
+    public static final class Builder {
+        private final List<List<Surface>> layers = new ArrayList<>();
+        private boolean cubeMap;
+        private UnaryOperator<ShaderNode> decorator = UnaryOperator.identity();
 
-    public Texture firstOnly() {
-        return fromSurface(surfaces.getFirst(), decorator);
+        private Builder() {
+        }
+
+        public Builder add(int layer, Surface surface) {
+            while (layers.size() <= layer) {
+                layers.add(new ArrayList<>());
+            }
+            layers.get(layer).add(surface);
+            return this;
+        }
+
+        public Builder cubeMap(boolean cubeMap) {
+            this.cubeMap = cubeMap;
+            return this;
+        }
+
+        public Builder decorator(UnaryOperator<ShaderNode> decorator) {
+            this.decorator = Check.nonNull(decorator, "decorator");
+            return this;
+        }
+
+        public Texture build() {
+            return new Texture(layers, cubeMap, decorator);
+        }
     }
 }

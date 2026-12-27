@@ -67,7 +67,7 @@ public final class GltfModelMultiMapper extends GltfModelMapper {
         var meshes = new ArrayList<MappedMesh>();
         for (var mesh : model.meshes()) {
             mapMesh(mesh).ifPresent(schema ->
-                meshes.add(new MappedMesh(context.addMesh(schema), mesh.maxInfluence() != 0)));
+                meshes.add(new MappedMesh(context.addMesh(schema), mesh.skin().isPresent())));
         }
         return meshes;
     }

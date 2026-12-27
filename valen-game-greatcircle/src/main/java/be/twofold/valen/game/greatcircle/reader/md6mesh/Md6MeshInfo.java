@@ -10,8 +10,8 @@ record Md6MeshInfo(
     String materialName,
     int unknown0,
     int unknown1,
-    int unknown2,
-    int unknown3,
+    int jointOffset,
+    int numJoints,
     int unkHash,
     List<Md6MeshLodInfo> lodInfos
 ) {
@@ -21,8 +21,8 @@ record Md6MeshInfo(
         reader.expectByte((byte) 1);
         int unknown0 = reader.readInt();
         var unknown1 = reader.readInt();
-        var unknown2 = reader.readInt();
-        var unknown3 = reader.readInt();
+        var jointOffset = reader.readInt();
+        var numJoints = reader.readInt();
         var unkHash = reader.readInt();
         reader.expectInt(0);
 
@@ -39,8 +39,8 @@ record Md6MeshInfo(
             materialName,
             unknown0,
             unknown1,
-            unknown2,
-            unknown3,
+            jointOffset,
+            numJoints,
             unkHash,
             lodInfos
         );

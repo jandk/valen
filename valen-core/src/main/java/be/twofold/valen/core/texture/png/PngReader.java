@@ -39,7 +39,7 @@ public final class PngReader implements AssetReader.Binary<Texture, Asset> {
             default ->
                 throw new UnsupportedOperationException("Unsupported PNG buffer: " + buffer.getClass().getSimpleName());
         };
-        return Texture.fromSurface(surface);
+        return Texture.of(surface);
     }
 
     private Surface fromBytes(BufferedImage image, byte[] data) {
@@ -95,6 +95,6 @@ public final class PngReader implements AssetReader.Binary<Texture, Asset> {
             }
         }
         var format = alpha ? TextureFormat.R8G8B8A8_SRGB : TextureFormat.R8G8B8_SRGB;
-        return Texture.fromSurface(new Surface(format, width, height, 1, Bytes.wrap(data)));
+        return Texture.of(new Surface(format, width, height, 1, Bytes.wrap(data)));
     }
 }

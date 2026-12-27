@@ -229,7 +229,7 @@ final class MaterialBuilder {
 
     private static Texture decorate(Texture texture, UnaryOperator<ShaderNode> decorator) {
         UnaryOperator<ShaderNode> combined = node -> decorator.apply(texture.decorator().apply(node));
-        return new Texture(texture.format(), texture.kind(), texture.width(), texture.height(), texture.depthOrLayers(), texture.surfaces(), combined);
+        return new Texture(texture.layers(), texture.cubeMap(), combined);
     }
 
     // Normal is X: diffuse.A, Y: specular.A
@@ -245,10 +245,10 @@ final class MaterialBuilder {
         var shader = Shader.of(inverted, TextureFormat.R8G8_UNORM);
 
         var surface = shader.execute(
-            x.bind(diffuse.surfaces().getFirst()),
-            y.bind(specular.surfaces().getFirst())
+            x.bind(diffuse.first()),
+            y.bind(specular.first())
         );
-        return Texture.fromSurface(surface);
+        return Texture.of(surface);
     }
 
     // Smoothness is mask.A, but srgb. So a bit of a hack
@@ -256,8 +256,8 @@ final class MaterialBuilder {
         var source = ShaderNode.source();
         var shader = Shader.of(ShaderNode.splat(source, Channel.ALPHA, Channel.RED), TextureFormat.R8_UNORM);
 
-        var surface = shader.execute(source.bind(masks.surfaces().getFirst()));
-        return Texture.fromSurface(new Surface(
+        var surface = shader.execute(source.bind(masks.first()));
+        return Texture.of(new Surface(
             TextureFormat.R8_SRGB,
             surface.width(),
             surface.height(),

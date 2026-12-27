@@ -7,7 +7,6 @@ import be.twofold.valen.game.darkages.*;
 import be.twofold.valen.game.darkages.reader.*;
 import be.twofold.valen.game.idtech.game.*;
 import be.twofold.valen.game.idtech.geometry.*;
-import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -15,8 +14,6 @@ import java.lang.invoke.*;
 import java.util.*;
 
 public final class Md6ModelReader implements AssetReader.Binary<Model, DarkAgesAsset> {
-    private final int PACKED_WEIGHTS = 4;
-
     private final boolean readMaterials;
 
     public Md6ModelReader(boolean readMaterials) {
@@ -80,130 +77,33 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, DarkAgesA
         var bytes = context.open(new DarkAgesStreamLocation(identity, uncompressedSize));
 
         try (var reader = BinaryReader.wrap(bytes)) {
-            var meshes = GeometryReader.readStreamedMesh(reader, lodInfos, true);
+            var meshes = GeometryReader.readStreamedMeshes8(reader, lodInfos, true);
             meshes = meshes.stream()
-                .map(this::mergeJointsAndWeights)
-                .map(this::trimUnusedInfluences)
+                .map(mesh -> mesh.withSkin(mesh.skin().map(Skin::trimmed)))
                 .toList();
-            fixJointIndices(md6Model, meshes);
-            return meshes;
+            return fixJointIndices(md6Model, meshes);
         }
     }
 
-    private Mesh mergeJointsAndWeights(Mesh mesh) {
-        var joints = mesh.joints().orElse(null);
-        if (joints == null || mesh.vertexCount() == 0) {
-            return mesh;
-        }
-
-        // A single influence is always a full weight, with nothing to merge
-        var influence = joints.length() / mesh.vertexCount();
-        if (influence <= 1) {
-            return mesh;
-        }
-
-        var extra = mesh.custom().get("W");
-        var weights = mergeWeights(
-            mesh, influence,
-            extra != null ? (Floats) extra.array() : Floats.empty(),
-            mesh.weights().orElse(Floats.empty())
-        );
-
-        return mesh.toBuilder()
-            .weights(weights)
-            .build();
-    }
-
-    private Floats mergeWeights(Mesh mesh, int influence, Floats extra, Floats packed) {
-        var weights = Floats.Mutable.allocate(mesh.vertexCount() * influence);
-
-        var packedPerVertex = GeometryReader.packedWeightCount(influence);
-        var extraPerVertex = GeometryReader.extraWeightCount(influence);
-        var localInfluence = new float[influence];
-
-        for (var c = 0; c < mesh.vertexCount(); c++) {
-            for (var i = 0; i < extraPerVertex; i++) {
-                localInfluence[1 + i] = extra.get(c * extraPerVertex + i);
-            }
-            for (var i = 0; i < packedPerVertex; i++) {
-                localInfluence[1 + extraPerVertex + i] = packed.get(c * PACKED_WEIGHTS + 1 + i);
-            }
-
-            var weight = 1.0f;
-            for (var i = 1; i < influence; i++) {
-                weight -= localInfluence[i];
-            }
-            localInfluence[0] = weight;
-
-            weights.slice(c * influence).copyFrom(localInfluence);
-        }
-        return weights;
-    }
-
-    private Mesh trimUnusedInfluences(Mesh mesh) {
-        var joints = mesh.joints().orElse(null);
-        var weights = mesh.weights().orElse(null);
-        if (joints == null || weights == null || mesh.vertexCount() == 0) {
-            return mesh;
-        }
-
-        var influence = weights.length() / mesh.vertexCount();
-        var used = 1;
-        for (var c = 0; c < mesh.vertexCount() && used < influence; c++) {
-            for (var i = influence - 1; i >= used; i--) {
-                if (weights.get(c * influence + i) != 0.0f) {
-                    used = i + 1;
-                    break;
-                }
-            }
-        }
-        if (used == influence) {
-            return mesh;
-        }
-
-        var newJoints = Shorts.Mutable.allocate(mesh.vertexCount() * used);
-        var newWeights = Floats.Mutable.allocate(mesh.vertexCount() * used);
-        for (var c = 0; c < mesh.vertexCount(); c++) {
-            for (var i = 0; i < used; i++) {
-                newJoints.set(c * used + i, joints.get(c * influence + i));
-                newWeights.set(c * used + i, weights.get(c * influence + i));
-            }
-        }
-
-        return mesh.toBuilder()
-            .joints(newJoints)
-            .weights(newWeights)
-            .build();
-    }
-
-    private void fixJointIndices(Md6Model md6, List<Mesh> meshes) {
+    private List<Mesh> fixJointIndices(Md6Model md6, List<Mesh> meshes) {
         var joints = resolveJoints(md6.header());
-
-        for (var i = 0; i < meshes.size(); i++) {
-            var meshInfo = md6.meshInfos().get(i);
-            var offset = meshInfo.lodInfos().getFirst().unknown4();
-            var shorts = meshes.get(i).joints().map(Shorts.Mutable.class::cast).orElseThrow();
-
-            for (var j = 0; j < shorts.length(); j++) {
-                shorts.set(j, joints[shorts.getUnsigned(j) + offset]);
-            }
-        }
+        return JointRemap.apply(meshes, md6.meshInfos(), info -> info.lodInfos().getFirst().unknown4(), slot -> joints[slot]);
     }
 
     /**
      * Build a chain of joints from the skinned joints and extra joints.
      */
     private short[] resolveJoints(Md6ModelHeader header) {
-        var skinnedJoints = header.skinnedJoints();
-        var extraJoints = header.extraJoints();
-        var skinnedJointsLen8 = skinnedJoints.length() + 7 & ~7;
+        var jointRemap = header.jointRemap();
+        var extraJointRemap = header.extraJointRemap();
+        var jointRemapLen8 = jointRemap.length() + 7 & ~7;
 
-        var resolved = new short[skinnedJointsLen8 + extraJoints.length()];
-        for (var i = 0; i < skinnedJoints.length(); i++) {
-            resolved[i] = skinnedJoints.get(i);
+        var resolved = new short[jointRemapLen8 + extraJointRemap.length()];
+        for (var i = 0; i < jointRemap.length(); i++) {
+            resolved[i] = jointRemap.get(i);
         }
-        for (var i = 0; i < extraJoints.length(); i++) {
-            resolved[skinnedJointsLen8 + i] = resolved[extraJoints.getUnsigned(i)];
+        for (var i = 0; i < extraJointRemap.length(); i++) {
+            resolved[jointRemapLen8 + i] = resolved[extraJointRemap.getUnsigned(i)];
         }
         return resolved;
     }

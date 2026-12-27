@@ -47,7 +47,7 @@ final class BlendShapeReader {
         var blendShapes = new ArrayList<BlendShape>(md6MeshBlendShapes.size());
         for (var i = 0; i < md6MeshBlendShapes.size(); i++) {
             var result = readBlendShape(reader, md6MeshBlendShapes, i, numDeltaIndices, deltaIndices, bufferOffset);
-            if (result.indices().length() > 0) {
+            if (!result.indices().isEmpty()) {
                 blendShapes.add(result);
             }
         }

@@ -7,20 +7,20 @@ import java.util.*;
 
 public record StaticModelSettings(
     float lightmapSurfaceAreaSqrt,
-    int lighmapWidth,
-    int lighmapHeight,
+    int lightmapWidth,
+    int lightmapHeight,
     List<StaticModelTextureAxis> textureAxes
 ) {
     public static StaticModelSettings read(BinaryReader reader) throws IOException {
         var lightmapSurfaceAreaSqrt = reader.readFloat();
-        var lighmapWidth = reader.readInt();
-        var lighmapHeight = reader.readInt();
+        var lightmapWidth = reader.readInt();
+        var lightmapHeight = reader.readInt();
         var textureAxes = reader.readObjects(reader.readInt(), StaticModelTextureAxis::read);
 
         return new StaticModelSettings(
             lightmapSurfaceAreaSqrt,
-            lighmapWidth,
-            lighmapHeight,
+            lightmapWidth,
+            lightmapHeight,
             textureAxes
         );
     }

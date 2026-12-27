@@ -54,7 +54,7 @@ public final class TextureViewImpl extends AbstractView<TextureView.Listener> im
         image.getPixelWriter().setPixels(
             0, 0, width, height,
             PixelFormat.getByteBgraPreInstance(),
-            decoded.pixels().asMutableBuffer(), width * 4
+            decoded.pixels().asBuffer(), width * 4
         );
         if (resetZoom) {
             scrollPane.lockZoomToFit();

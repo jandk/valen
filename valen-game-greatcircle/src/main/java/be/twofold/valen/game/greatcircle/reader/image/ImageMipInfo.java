@@ -4,9 +4,9 @@ import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
 
-public record ImageSlice(
+public record ImageMipInfo(
     int level,
-    int slice,
+    int destZ,
     int width,
     int height,
     int depth,
@@ -16,9 +16,9 @@ public record ImageSlice(
     int size,
     int cumulativeSize
 ) {
-    public static ImageSlice read(BinaryReader reader) throws IOException {
+    public static ImageMipInfo read(BinaryReader reader) throws IOException {
         var level = reader.readInt();
-        var slice = reader.readInt();
+        var destZ = reader.readInt();
         var width = reader.readInt();
         var height = reader.readInt();
         var depth = reader.readInt();
@@ -28,9 +28,9 @@ public record ImageSlice(
         var size = reader.readInt();
         var cumulativeSize = reader.readInt();
 
-        return new ImageSlice(
+        return new ImageMipInfo(
             level,
-            slice,
+            destZ,
             width,
             height,
             depth,

@@ -53,7 +53,7 @@ public final class TgaReader implements AssetReader.Binary<Texture, Asset> {
 
         var dataBytes = Bytes.wrap(data);
         var surface = new Surface(format, header.width(), header.height(), 1, dataBytes);
-        return Texture.fromSurface(surface);
+        return Texture.of(surface);
     }
 
     private TextureFormat mapFormat(TgaHeader header) {

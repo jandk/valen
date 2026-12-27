@@ -55,7 +55,7 @@ public final class ExrExporter extends TextureExporter {
 
         var width = texture.width();
         var height = texture.height();
-        var src = texture.surfaces().getFirst().data().toArray();
+        var src = texture.first().data().toArray();
         var lineSize = width * stride;
 
         var blocks = new ArrayList<byte[]>();

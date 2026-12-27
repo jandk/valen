@@ -6,7 +6,7 @@ public interface LodInfo {
 
     int numVertices();
 
-    int numFaces();
+    int numIndices();
 
     int vertexMask();
 

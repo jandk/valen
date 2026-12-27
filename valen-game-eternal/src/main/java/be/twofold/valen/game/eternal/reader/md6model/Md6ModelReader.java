@@ -6,7 +6,6 @@ import be.twofold.valen.core.util.*;
 import be.twofold.valen.game.eternal.*;
 import be.twofold.valen.game.idtech.game.*;
 import be.twofold.valen.game.idtech.geometry.*;
-import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
@@ -48,8 +47,7 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, EternalAs
 
     private List<Mesh> readMeshes(Md6Model md6, long hash, LoadingContext context) throws IOException {
         var meshes = readStreamedGeometry(md6, 0, hash, context);
-        fixJointIndices(md6, meshes);
-        return meshes;
+        return fixJointIndices(md6, meshes);
     }
 
     private List<Mesh> readStreamedGeometry(Md6Model md6, int lod, long hash, LoadingContext context) throws IOException {
@@ -65,31 +63,17 @@ public final class Md6ModelReader implements AssetReader.Binary<Model, EternalAs
 
         var identity = (hash << 4) | lod;
         var bytes = context.open(new EternalStreamLocation(identity, uncompressedSize));
-        if (bytes.length() == 0) {
+        if (bytes.isEmpty()) {
             throw new FileNotFoundException("Streamed geometry not found for hash: " + hash);
         }
         try (var reader = BinaryReader.wrap(bytes)) {
-            return GeometryReader.readStreamedMesh(reader, lodInfos, layouts, true);
+            return GeometryReader.readStreamedMeshes7(reader, lodInfos, layouts, true);
         }
     }
 
-    private void fixJointIndices(Md6Model md6, List<Mesh> meshes) {
+    private List<Mesh> fixJointIndices(Md6Model md6, List<Mesh> meshes) {
         var jointRemap = md6.boneInfo().jointRemap();
-
-        // This lookup table is in reverse... Nice
-        var lookup = new short[jointRemap.length()];
-        for (short i = 0; i < jointRemap.length(); i++) {
-            lookup[jointRemap.getUnsigned(i)] = i;
-        }
-
-        for (var i = 0; i < meshes.size(); i++) {
-            var meshInfo = md6.meshInfos().get(i);
-
-            // Just assume it's a mutable buffer, because we read it as such
-            var joints = meshes.get(i).joints().map(Shorts.Mutable.class::cast).orElseThrow();
-            for (var j = 0; j < joints.length(); j++) {
-                joints.set(j, lookup[joints.getUnsigned(j) + meshInfo.unknown2()]);
-            }
-        }
+        var lookup = JointRemap.invert(jointRemap.length(), jointRemap::getUnsigned);
+        return JointRemap.apply(meshes, md6.meshInfos(), Md6ModelInfo::jointOffset, slot -> lookup[slot]);
     }
 }

@@ -57,4 +57,9 @@ record Md6MeshLodInfo(
             blendShapes
         );
     }
+
+    @Override
+    public int numIndices() {
+        return numFaces * 3;
+    }
 }

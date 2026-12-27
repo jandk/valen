@@ -15,9 +15,9 @@ import java.util.function.*;
 interface TileUnpacker {
     void unpack(Context ctx, float[] dst);
 
-    static TileUnpacker forSurface(Surface source, int tileSize) {
+    static TileUnpacker forSurface(Surface source) {
         if (source.format().isCompressed()) {
-            return new Compressed(source, tileSize);
+            return new Compressed(source);
         }
 
         return switch (source.format()) {
@@ -294,60 +294,51 @@ interface TileUnpacker {
     }
 
     final class Compressed implements TileUnpacker {
-        private static final int BYTES_PER_PIXEL = 4 * Float.BYTES;
-        private static final int BLOCK_HEIGHT = 4;
-        private static final int MAX_SCRATCH_SIZE = 64 * 1024;
-        private static final Queue<ByteBuffer> SCRATCH = new ConcurrentLinkedQueue<>();
-
+        // Decoders hold state, so every tile being unpacked needs its own
+        private final Queue<BlockDecoder> decoders = new ConcurrentLinkedQueue<>();
         private final Supplier<BlockDecoder> factory;
         private final Surface source;
-        private final int bandHeight;
 
-        Compressed(Surface source, int tileSize) {
-            var maxWidth = Math.min(tileSize, source.width());
-            var maxHeight = Math.min(tileSize, source.height());
+        Compressed(Surface source) {
             this.factory = decoderFactory(source.format());
             this.source = source;
-            this.bandHeight = Math.min(maxHeight, bandHeight(maxWidth));
-        }
-
-        private static int bandHeight(int width) {
-            var rows = MAX_SCRATCH_SIZE / (width * BYTES_PER_PIXEL);
-            return rows < BLOCK_HEIGHT
-                ? Math.max(rows, 1)
-                : rows - rows % BLOCK_HEIGHT;
         }
 
         private static Supplier<BlockDecoder> decoderFactory(TextureFormat format) {
             return switch (format) {
-                case BC1_UNORM, BC1_SRGB -> () -> BlockDecoder.bc1Float(true);
-                case BC1A_UNORM, BC1A_SRGB -> () -> BlockDecoder.bc1Float(false);
-                case BC2_UNORM, BC2_SRGB -> BlockDecoder::bc2Float;
-                case BC3_UNORM, BC3_SRGB -> BlockDecoder::bc3Float;
-                case BC4_UNORM -> () -> BlockDecoder.bc4Float(false);
-                case BC4_SNORM -> () -> BlockDecoder.bc4Float(true);
-                case BC5_UNORM -> () -> BlockDecoder.bc5Float(false);
-                case BC5_SNORM -> () -> BlockDecoder.bc5Float(true);
-                case BC6H_UFLOAT -> () -> BlockDecoder.bc6hFloat(false);
-                case BC6H_SFLOAT -> () -> BlockDecoder.bc6hFloat(true);
-                case BC7_UNORM, BC7_SRGB -> BlockDecoder::bc7Float;
+                case BC1_UNORM, BC1_SRGB -> () -> BlockDecoder.bc1(true);
+                case BC1A_UNORM, BC1A_SRGB -> () -> BlockDecoder.bc1(false);
+                case BC2_UNORM, BC2_SRGB -> BlockDecoder::bc2;
+                case BC3_UNORM, BC3_SRGB -> BlockDecoder::bc3;
+                case BC4_UNORM -> () -> BlockDecoder.bc4(false);
+                case BC4_SNORM -> () -> BlockDecoder.bc4(true);
+                case BC5_UNORM -> () -> BlockDecoder.bc5(false);
+                case BC5_SNORM -> () -> BlockDecoder.bc5(true);
+                case BC6H_UFLOAT -> () -> BlockDecoder.bc6h(false);
+                case BC6H_SFLOAT -> () -> BlockDecoder.bc6h(true);
+                case BC7_UNORM, BC7_SRGB -> BlockDecoder::bc7;
                 default -> throw new UnsupportedOperationException("Not a compressed format: " + format);
             };
         }
 
         @Override
         public void unpack(Context ctx, float[] dst) {
-            var scratch = SCRATCH.poll();
-            if (scratch == null) {
-                scratch = ByteBuffer
-                    .allocate(MAX_SCRATCH_SIZE)
-                    .order(ByteOrder.LITTLE_ENDIAN);
+            var srcBuffer = source.data().slice(source.sliceOffset(ctx.z)).asBuffer();
+            var dstBuffer = FloatBuffer.wrap(dst);
+
+            var decoder = decoders.poll();
+            if (decoder == null) {
+                decoder = factory.get();
             }
+
             try {
-                new Decoder(factory.get(), source, scratch, bandHeight)
-                    .decode(source, ctx, dst);
+                decoder.decode(
+                    srcBuffer, source.width(), source.height(),
+                    dstBuffer, ctx.width, ctx.height,
+                    ctx.x, ctx.y, 0, 0
+                );
             } finally {
-                SCRATCH.offer(scratch);
+                decoders.offer(decoder);
             }
 
             if (source.format().isSrgb()) {
@@ -357,37 +348,6 @@ interface TileUnpacker {
                     dst[i + 2] = Srgb.srgbToLinear(dst[i + 2]);
                     // alpha is always linear
                 }
-            }
-        }
-    }
-
-    // TODO: Decode straight into the tile once tinybcdec takes a FloatBuffer, and drop the scratch and banding
-    final class Decoder {
-        private final BlockDecoder decoder;
-        private final ByteBuffer scratch;
-        private final ByteBuffer src;
-        private final int bandHeight;
-
-        Decoder(BlockDecoder decoder, Surface source, ByteBuffer scratch, int bandHeight) {
-            this.decoder = decoder;
-            this.scratch = scratch;
-            this.src = source.data() instanceof Bytes.Mutable mutable
-                ? mutable.asMutableBuffer()
-                : source.data().asBuffer();
-            this.bandHeight = bandHeight;
-        }
-
-        void decode(Surface source, Context ctx, float[] dst) {
-            src.position(source.sliceOffset(ctx.z));
-            for (var row = 0; row < ctx.height; row += bandHeight) {
-                var rows = Math.min(bandHeight, ctx.height - row);
-                decoder.decode(
-                    src, source.width(), source.height(),
-                    scratch, ctx.width, rows,
-                    ctx.x, ctx.y + row, 0, 0,
-                    ctx.width, rows
-                );
-                scratch.asFloatBuffer().get(0, dst, row * ctx.width * 4, rows * ctx.width * 4);
             }
         }
     }
