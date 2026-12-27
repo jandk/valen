@@ -61,10 +61,9 @@ public final class Md6SklReader implements AssetReader.Binary<Skeleton, GreatCir
         return new Bone(
             md6Skl.jointNames().get(index),
             md6Skl.parentTbl().get(index),
-            md6Skl.rotations().get(index),
-            md6Skl.scales().get(index),
             md6Skl.translations().get(index),
-            md6Skl.inverseBasePoses().get(index)
+            md6Skl.rotations().get(index),
+            md6Skl.scales().get(index)
         );
     }
 }

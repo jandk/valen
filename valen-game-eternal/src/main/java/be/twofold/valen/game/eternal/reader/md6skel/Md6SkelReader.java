@@ -44,10 +44,9 @@ public final class Md6SkelReader implements AssetReader.Binary<Skeleton, Eternal
         return new Bone(
             skeleton.names().get(index),
             skeleton.parents().get(index),
-            skeleton.rotations().get(index),
-            skeleton.scales().get(index),
             skeleton.translations().get(index),
-            skeleton.inverseBasePoses().get(index)
+            skeleton.rotations().get(index),
+            skeleton.scales().get(index)
         );
     }
 }

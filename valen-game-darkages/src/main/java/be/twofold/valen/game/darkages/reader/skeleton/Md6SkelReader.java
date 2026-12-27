@@ -53,10 +53,9 @@ public final class Md6SkelReader implements AssetReader.Binary<Skeleton, DarkAge
         return new Bone(
             skeleton.jointNames().get(index),
             skeleton.parentTable().get(index),
-            skeleton.rotations().get(index),
-            skeleton.scales().get(index),
             skeleton.translations().get(index),
-            skeleton.inverseBasePoses().get(index)
+            skeleton.rotations().get(index),
+            skeleton.scales().get(index)
         );
     }
 }

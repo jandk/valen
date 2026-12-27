@@ -53,8 +53,8 @@ public final class GltfSkeletonMapper {
         var ids = commitTree(root);
 
         var buffer = FloatBuffer.allocate(bones.size() * 16);
-        for (var bone : bones) {
-            bone.inverseBasePose().toBuffer(buffer);
+        for (var inverseBasePose : skeleton.inverseBasePoses()) {
+            inverseBasePose.toBuffer(buffer);
         }
         buffer.flip();
 
