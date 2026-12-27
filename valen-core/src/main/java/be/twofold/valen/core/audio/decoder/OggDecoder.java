@@ -5,11 +5,23 @@ import be.twofold.valen.core.audio.*;
 import wtf.reversed.toolbox.collect.*;
 
 import java.io.*;
-import java.util.*;
 import java.util.stream.*;
 
 public abstract class OggDecoder implements AudioDecoder {
     private static final int BLOCK_SIZE = 4096;
+
+    // Standard vorbis order from Vorbis I spec, section 4.3.9
+    private static final int[][] VORBIS_ORDER = {
+        null,
+        {0},
+        {0, 1},
+        {0, 2, 1},
+        {0, 1, 2, 3},
+        {0, 2, 1, 3, 4},
+        {0, 2, 1, 5, 3, 4},
+        {0, 2, 1, 6, 5, 3, 4},
+        {0, 2, 1, 7, 5, 6, 3, 4},
+    };
 
     @Override
     public final Audio decode(Audio audio) throws IOException {
@@ -19,40 +31,39 @@ public abstract class OggDecoder implements AudioDecoder {
             .orElseThrow(() -> new IOException("No decoder found for " + audio.codec()))) {
 
             var channelCount = decoder.info().channels();
-            if (audio.channels().size() != channelCount) {
-                throw new IOException("Channel count mismatch: stream has " + channelCount + ", labels have " + audio.channels().size());
+            if (audio.channelCount() != channelCount) {
+                throw new IOException("Channel count mismatch: stream has " + channelCount + ", labels have " + audio.channelCount());
             }
 
-            var order = waveOrder(audio.channels());
-            var data = decodeInterleaved(decoder, order, audio.frameCount());
-            var channels = Arrays.stream(order)
-                .mapToObj(audio.channels()::get)
-                .toList();
+            // As tinyaudio now returns wav order, we only have to undo the vorbis order in the case of wwise.
+            // We use these slots as the destination offset for the interleaved data, which undoes the vorbis order.
+            var slots = audio.info() instanceof AudioCodecInfo.WaveOrderVorbis
+                ? undoVorbisOrder(channelCount)
+                : IntStream.range(0, channelCount).toArray();
+            var data = decodeInterleaved(decoder, slots, audio.frameCount());
 
             return new Audio(
                 AudioCodec.PCM_S16_LE,
                 audio.sampleRate(),
-                channels,
+                audio.layout(),
                 audio.frameCount(),
                 data
             );
         }
     }
 
-    private int[] waveOrder(List<AudioChannel> channels) {
-        return IntStream.range(0, channels.size())
-            .boxed()
-            .sorted(Comparator.comparingInt(c -> channels.get(c).ordinal()))
-            .mapToInt(Integer::intValue)
-            .toArray();
+    private int[] undoVorbisOrder(int count) {
+        return count < VORBIS_ORDER.length
+            ? VORBIS_ORDER[count]
+            : IntStream.range(0, count).toArray();
     }
 
     private Bytes decodeInterleaved(
         be.twofold.tinyaudio.core.AudioDecoder decoder,
-        int[] order,
+        int[] slots,
         int frameCount
     ) throws IOException {
-        var channelCount = order.length;
+        var channelCount = slots.length;
         var stride = channelCount * Short.BYTES;
         var data = Bytes.allocate(frameCount * stride);
         var pcm = new short[channelCount][BLOCK_SIZE];
@@ -66,8 +77,8 @@ public abstract class OggDecoder implements AudioDecoder {
 
             var offset = frames * stride;
             for (var c = 0; c < channelCount; c++) {
-                var channel = pcm[order[c]];
-                for (int i = 0, o = offset + c * Short.BYTES; i < read; i++, o += stride) {
+                var channel = pcm[c];
+                for (int i = 0, o = offset + slots[c] * Short.BYTES; i < read; i++, o += stride) {
                     data.setShort(o, channel[i]);
                 }
             }

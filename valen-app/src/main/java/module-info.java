@@ -14,6 +14,7 @@ module valen.app {
 
     // Games
     requires valen.game.darkages;
+    requires valen.game.doom;
     requires valen.game.eternal;
     requires valen.game.greatcircle;
 

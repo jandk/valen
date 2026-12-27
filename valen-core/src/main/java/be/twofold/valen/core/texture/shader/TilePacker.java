@@ -9,7 +9,7 @@ import wtf.reversed.toolbox.math.*;
 interface TilePacker {
     void pack(Context ctx, float[] src);
 
-    static TilePacker forSurface(Surface dst) {
+    static TilePacker forSurface(MutableSurface dst) {
         if (dst.format().isCompressed()) {
             throw new UnsupportedOperationException("Cannot pack to compressed format: " + dst.format());
         }
@@ -30,8 +30,8 @@ interface TilePacker {
         };
     }
 
-    private static void packR8(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
-        Bytes.Mutable data = dataFrom(dst);
+    private static void packR8(float[] src, int tileW, int tileH, MutableSurface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dst.data();
         boolean srgb = dst.format().isSrgb();
         for (int row = 0; row < tileH; row++) {
             int srcOff = row * tileW * 4;
@@ -42,8 +42,8 @@ interface TilePacker {
         }
     }
 
-    private static void packR8G8(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
-        Bytes.Mutable data = dataFrom(dst);
+    private static void packR8G8(float[] src, int tileW, int tileH, MutableSurface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dst.data();
         for (int row = 0; row < tileH; row++) {
             int srcOff = row * tileW * 4;
             int dstOff = dst.offset(dstX, dstY + row, dstZ);
@@ -54,8 +54,8 @@ interface TilePacker {
         }
     }
 
-    private static void packR8G8B8(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
-        Bytes.Mutable data = dataFrom(dst);
+    private static void packR8G8B8(float[] src, int tileW, int tileH, MutableSurface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dst.data();
         boolean srgb = dst.format().isSrgb();
         for (int row = 0; row < tileH; row++) {
             int srcOff = row * tileW * 4;
@@ -68,8 +68,8 @@ interface TilePacker {
         }
     }
 
-    private static void packR8G8B8A8(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
-        Bytes.Mutable data = dataFrom(dst);
+    private static void packR8G8B8A8(float[] src, int tileW, int tileH, MutableSurface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dst.data();
         boolean srgb = dst.format().isSrgb();
         for (int row = 0; row < tileH; row++) {
             int srcOff = row * tileW * 4;
@@ -83,8 +83,8 @@ interface TilePacker {
         }
     }
 
-    private static void packB8G8R8(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
-        Bytes.Mutable data = dataFrom(dst);
+    private static void packB8G8R8(float[] src, int tileW, int tileH, MutableSurface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dst.data();
         boolean srgb = dst.format().isSrgb();
         for (int row = 0; row < tileH; row++) {
             int srcOff = row * tileW * 4;
@@ -97,8 +97,8 @@ interface TilePacker {
         }
     }
 
-    private static void packB8G8R8A8(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
-        Bytes.Mutable data = dataFrom(dst);
+    private static void packB8G8R8A8(float[] src, int tileW, int tileH, MutableSurface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dst.data();
         boolean srgb = dst.format().isSrgb();
         for (int row = 0; row < tileH; row++) {
             int srcOff = row * tileW * 4;
@@ -112,8 +112,8 @@ interface TilePacker {
         }
     }
 
-    private static void packR16G16B16A16Sfloat(float[] src, int tileW, int tileH, Surface dst, int dstX, int dstY, int dstZ) {
-        Bytes.Mutable data = dataFrom(dst);
+    private static void packR16G16B16A16Sfloat(float[] src, int tileW, int tileH, MutableSurface dst, int dstX, int dstY, int dstZ) {
+        Bytes.Mutable data = dst.data();
         for (int row = 0; row < tileH; row++) {
             int srcOff = row * tileW * 4;
             int dstOff = dst.offset(dstX, dstY + row, dstZ);
@@ -124,10 +124,6 @@ interface TilePacker {
                 data.setShort(dstOff + 6, Float.floatToFloat16(src[srcOff + 3]));
             }
         }
-    }
-
-    private static Bytes.Mutable dataFrom(Surface surface) {
-        return (Bytes.Mutable) surface.data();
     }
 
     private static byte encode(float f, boolean srgb) {

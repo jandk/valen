@@ -6,7 +6,7 @@ import wtf.reversed.toolbox.io.*;
 import wtf.reversed.toolbox.util.*;
 
 /**
- * How to read a VertexBuffer from a {@link BinarySource}.
+ * How to read a VertexBuffer from a {@link BinaryReader}.
  * <p>
  * This is the read-time mirror of {@link VertexBuffer}.
  */
@@ -14,20 +14,20 @@ public record Accessor<T extends Slice>(
     int offset,
     int stride,
     AttributeReader<T> reader,
-    AttributeLayout<T> layout
+    VertexFormat<T> format
 ) {
     public Accessor {
-        Check.positiveOrZero(offset, "offset");
-        Check.positiveOrZero(stride, "stride");
+        Check.nonNegative(offset, "offset");
+        Check.nonNegative(stride, "stride");
         Check.nonNull(reader, "reader");
-        Check.nonNull(layout, "layout");
+        Check.nonNull(format, "format");
     }
 
     public int count() {
-        return layout.count();
+        return format.components();
     }
 
     public T allocate(int capacity) {
-        return layout.allocate(capacity);
+        return format.allocate(capacity);
     }
 }

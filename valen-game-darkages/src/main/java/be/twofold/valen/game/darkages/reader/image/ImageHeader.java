@@ -8,84 +8,82 @@ import java.io.*;
 public record ImageHeader(
     byte version,
     TextureType textureType,
-    TextureMaterialKind textureMaterialKind,
-    int pixelWidth,
-    int pixelHeight,
+    TextureMaterialKind materialKind,
+    int width,
+    int height,
     int depth,
-    int mipCount,
-    int unkFlags,
+    int numLevels,
+    int borderWidth,
     float albedoSpecularBias,
     float albedoSpecularScale,
-    TextureFormat textureFormat,
+    boolean environment,
+    TextureFormat format,
+    short atlasPadding,
     boolean streamed,
     boolean singleStream,
     boolean noMips,
     boolean fftBloom,
-    byte unknown,
-    int streamDBMipCount
+    boolean prefilterMips,
+    int numStreamedMips
 ) {
-    public static ImageHeader read(BinarySource source) throws IOException {
-        source.expectByte((byte) 'B');
-        source.expectByte((byte) 'I');
-        source.expectByte((byte) 'M');
-        var version = source.readByte();
+    public static ImageHeader read(BinaryReader reader) throws IOException {
+        // headerMagic: "BIM" + version
+        reader.expectByte((byte) 'B');
+        reader.expectByte((byte) 'I');
+        reader.expectByte((byte) 'M');
+        var version = reader.readByte();
+        var textureType = TextureType.read(reader);
+        var materialKind = TextureMaterialKind.read(reader);
+        var width = reader.readInt();
+        var height = reader.readInt();
+        var depth = reader.readInt();
+        var numLevels = reader.readInt();
+        var borderWidth = reader.readInt(); // ignored
+        var albedoSpecularBias = reader.readFloat();
+        var albedoSpecularScale = reader.readFloat();
+        var environment = reader.readBool(BoolFormat.BYTE);
+        var format = toTextureFormat(reader.readInt());
+        reader.expectInt(8); // filter: TF_DEFAULT
+        reader.expectInt(0); // repeat: TR_REPEAT
+        var atlasPadding = reader.readShort();
+        var streamed = reader.readBool(BoolFormat.BYTE);
+        var singleStream = reader.readBool(BoolFormat.BYTE);
+        var noMips = reader.readBool(BoolFormat.BYTE);
+        var fftBloom = reader.readBool(BoolFormat.BYTE); // ignored
+        var prefilterMips = version >= 24 && reader.readBool(BoolFormat.BYTE);
 
-        var textureType = TextureType.read(source);
-        var textureMaterialKind = TextureMaterialKind.read(source);
-        var pixelWidth = source.readInt();
-        var pixelHeight = source.readInt();
-        var depth = source.readInt();
-        var mipCount = source.readInt();
-        var unkFlags = source.readInt();
-        var albedoSpecularBias = source.readFloat();
-        var albedoSpecularScale = source.readFloat();
-        source.expectByte((byte) 0);
-        var textureFormat = toTextureFormat(source.readInt());
-        source.expectInt(8); // always 8
-        source.expectInt(0); // padding
-        source.expectShort((short) 0); // padding
-        var streamed = source.readBool(BoolFormat.BYTE);
-        var singleStream = source.readBool(BoolFormat.BYTE);
-        var noMips = source.readBool(BoolFormat.BYTE);
-        var fftBloom = source.readBool(BoolFormat.BYTE);
-        byte unknown = version >= 24 ? source.readByte() : 0;
-        var streamDBMipCount = source.readInt();
+        var streamedMips = reader.readInt();
+        var numStreamedMips = textureType == TextureType.TT_2D ? streamedMips & 0xF : streamedMips & 0xFFFF;
 
         return new ImageHeader(
             version,
             textureType,
-            textureMaterialKind,
-            pixelWidth,
-            pixelHeight,
+            materialKind,
+            width,
+            height,
             depth,
-            mipCount,
-            unkFlags,
+            numLevels,
+            borderWidth,
             albedoSpecularBias,
             albedoSpecularScale,
-            textureFormat,
+            environment,
+            format,
+            atlasPadding,
             streamed,
             singleStream,
             noMips,
             fftBloom,
-            unknown,
-            streamDBMipCount
+            prefilterMips,
+            numStreamedMips
         );
     }
 
-    public int startMip() {
-        var mask = switch (textureType) {
-            case TT_2D, TT_3D -> 0x0f;
-            case TT_CUBIC -> 0xff;
-        };
-        return streamDBMipCount & mask;
-    }
 
-    public int totalMipCount() {
-        var faces = switch (textureType) {
-            case TT_2D, TT_3D -> 1;
-            case TT_CUBIC -> 6;
+    int totalMipCount() {
+        return switch (textureType) {
+            case TT_2D, TT_3D -> numLevels;
+            case TT_CUBIC -> numLevels * 6;
         };
-        return mipCount * faces;
     }
 
 
@@ -97,7 +95,7 @@ public record ImageHeader(
             case +3 -> TextureFormat.FMT_RGBA8;
             case +4 -> TextureFormat.FMT_ARGB8;
             case +5 -> TextureFormat.FMT_ALPHA;
-            case +6 -> TextureFormat.FMT_L8A8_DEPRECATED;
+            case +6 -> TextureFormat.FMT_L8A8;
             case +7 -> TextureFormat.FMT_RG8;
             case +8 -> TextureFormat.FMT_LUM8_DEPRECATED;
             case +9 -> TextureFormat.FMT_INT8_DEPRECATED;

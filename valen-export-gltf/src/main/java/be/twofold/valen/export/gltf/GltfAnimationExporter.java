@@ -35,9 +35,10 @@ public abstract class GltfAnimationExporter extends GltfExporter<Animation> {
             .build());
         writer.addScene(List.of(rootNodeID));
 
-        var animationMapper = new GltfAnimationMapper(writer);
-        var animationSchema = animationMapper.map(animation, mappedSkin.jointNodeIDs());
-        writer.addAnimation(animationSchema);
+        if (!animation.tracks().isEmpty()) {
+            var animationMapper = new GltfAnimationMapper(writer);
+            writer.addAnimation(animationMapper.map(animation, mappedSkin.jointNodeIDs()));
+        }
     }
 
     public static final class Binary extends GltfAnimationExporter {

@@ -2,15 +2,11 @@ package be.twofold.valen.ui.component.modelviewer;
 
 import be.twofold.valen.core.game.*;
 import be.twofold.valen.core.geometry.*;
-import be.twofold.valen.core.geometry.Mesh;
 import be.twofold.valen.core.material.*;
-import be.twofold.valen.core.material.Material;
 import be.twofold.valen.core.texture.*;
 import be.twofold.valen.ui.common.*;
 import be.twofold.valen.ui.component.*;
-import jakarta.inject.*;
 import org.slf4j.*;
-import wtf.reversed.toolbox.collect.*;
 
 import java.io.*;
 import java.util.*;
@@ -23,7 +19,6 @@ public final class ModelPresenter extends AbstractPresenter<ModelView> implement
 
     private static final Logger log = LoggerFactory.getLogger(ModelPresenter.class);
 
-    @Inject
     public ModelPresenter(ModelView view) {
         super(view);
     }
@@ -51,11 +46,6 @@ public final class ModelPresenter extends AbstractPresenter<ModelView> implement
         }
 
         getView().setMeshes((ModelPayload) payload);
-    }
-
-    @Override
-    public String getName() {
-        return "Model";
     }
 
     private List<ModelPayload.MeshMaterial> mapMeshMaterials(Model model) {
@@ -87,12 +77,12 @@ public final class ModelPresenter extends AbstractPresenter<ModelView> implement
             var texture = reference.supplier().get();
 
             int mip = chooseMip(texture);
-            var converted = texture.convertSurface(mip, 0, TextureFormat.B8G8R8A8_SRGB, true);
+            var converted = texture.convertSlice(0, mip, TextureFormat.B8G8R8A8_SRGB, true);
 
             return Optional.of(new DecodedImage(
                 converted.width(),
                 converted.height(),
-                (Bytes.Mutable) converted.surfaces().getFirst().data()
+                converted.first().data()
             ));
         } catch (IOException e) {
             log.warn("Failed to load texture", e);

@@ -64,7 +64,7 @@ public final class Shader {
     }
 
     public Surface execute(SourceNode.Bind... binds) {
-        Check.argument(binds.length > 0, "At least one binding is required");
+        Check.nonEmpty(binds, "binds");
         var first = binds[0].surface();
         for (int i = 1; i < binds.length; i++) {
             var s = binds[i].surface();
@@ -75,13 +75,13 @@ public final class Shader {
 
         var unpackers = new IdentityHashMap<SourceNode, TileUnpacker>();
         for (var bind : binds) {
-            unpackers.put(bind.source(), TileUnpacker.forSurface(bind.surface(), TILE_SIZE));
+            unpackers.put(bind.source(), TileUnpacker.forSurface(bind.surface()));
         }
 
-        var target = Surface.create(first.width(), first.height(), first.depth(), format);
+        var target = MutableSurface.allocate(first.width(), first.height(), first.depth(), format);
         var packer = TilePacker.forSurface(target);
         process(first.width(), first.height(), first.depth(), unpackers, packer);
-        return target;
+        return target.asReadOnly();
     }
 
     private void process(int width, int height, int depth, Map<SourceNode, TileUnpacker> unpackers, TilePacker packer) {

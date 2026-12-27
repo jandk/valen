@@ -12,6 +12,7 @@ public enum ChunkTag implements ValueEnum<Integer> {
     DIDX('D' | 'I' << 8 | 'D' << 16 | 'X' << 24),
     ENVS('E' | 'N' << 8 | 'V' << 16 | 'S' << 24),
     HIRC('H' | 'I' << 8 | 'R' << 16 | 'C' << 24),
+    INIT('I' | 'N' << 8 | 'I' << 16 | 'T' << 24),
     PLAT('P' | 'L' << 8 | 'A' << 16 | 'T' << 24),
     STID('S' | 'T' << 8 | 'I' << 16 | 'D' << 24),
     STMG('S' | 'T' << 8 | 'M' << 16 | 'G' << 24),

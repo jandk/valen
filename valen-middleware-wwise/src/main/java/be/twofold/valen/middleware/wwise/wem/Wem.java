@@ -5,6 +5,7 @@ import be.twofold.valen.core.audio.riff.*;
 import be.twofold.valen.core.audio.wave.*;
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
+import wtf.reversed.toolbox.type.*;
 import wtf.reversed.toolbox.util.*;
 
 import java.io.*;
@@ -26,8 +27,8 @@ public record Wem(
         Check.nonNull(data, "data");
     }
 
-    public static Wem read(BinarySource source) throws IOException {
-        var waveFile = WaveFile.read(source);
+    public static Wem read(BinaryReader reader) throws IOException {
+        var waveFile = WaveFile.read(reader);
         var format = WwiseFormat.from(waveFile.format());
         var seek = waveFile.riff().findFirst(SEEK)
             .map(c -> c.asData().payload().asShorts());
@@ -65,12 +66,13 @@ public record Wem(
         };
     }
 
-    public List<AudioChannel> toChannels() {
+    public AudioChannelLayout toLayout() {
         var config = format.channelConfig();
         int channels = format.channels();
         return switch (config.type()) {
-            case STANDARD -> AudioChannel.fromMask(config.channelMask(), channels);
-            case ANONYMOUS, AMBISONIC, OBJECTS -> AudioChannel.fromMask(0, channels);
+            case STANDARD -> AudioChannelLayout.Speakers.fromMask(config.channelMask(), channels);
+            case AMBISONIC -> new AudioChannelLayout.Ambisonic((int) Math.sqrt(channels) - 1);
+            case ANONYMOUS, OBJECTS -> new AudioChannelLayout.Anonymous(channels);
         };
     }
 

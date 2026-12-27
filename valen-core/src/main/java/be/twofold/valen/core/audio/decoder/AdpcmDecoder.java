@@ -6,7 +6,7 @@ import wtf.reversed.toolbox.collect.*;
 public abstract class AdpcmDecoder implements AudioDecoder {
     @Override
     public final Audio decode(Audio audio) {
-        int numChannels = audio.channels().size();
+        int numChannels = audio.channelCount();
         int frameCount = audio.frameCount();
         int stride = numChannels * Short.BYTES;
 
@@ -38,7 +38,7 @@ public abstract class AdpcmDecoder implements AudioDecoder {
         return new Audio(
             AudioCodec.PCM_S16_LE,
             audio.sampleRate(),
-            audio.channels(),
+            audio.layout(),
             frameCount,
             dst
         );

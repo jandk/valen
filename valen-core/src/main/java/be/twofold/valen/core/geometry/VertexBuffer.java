@@ -4,19 +4,16 @@ import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.util.*;
 
 public record VertexBuffer<T extends Slice>(
-    T array,
-    AttributeLayout<T> layout
+    T data,
+    VertexFormat<T> format
 ) {
     public VertexBuffer {
-        Check.nonNull(array, "array");
-        Check.nonNull(layout, "layout");
+        Check.nonNull(data, "data");
+        Check.nonNull(format, "format");
+        Check.multipleOf(data.length(), format.components(), "data");
     }
 
-    public int length() {
-        return layout.length();
-    }
-
-    public int count() {
-        return layout.count();
+    public int vertexCount() {
+        return data.length() / format.components();
     }
 }

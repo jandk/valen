@@ -22,9 +22,10 @@ public final class WwiseVorbisConverter implements AudioConverter {
         return new Audio(
             AudioCodec.OGG_VORBIS,
             audio.sampleRate(),
-            audio.channels(),
+            audio.layout(),
             audio.frameCount(),
-            data
+            data,
+            new AudioCodecInfo.WaveOrderVorbis()
         );
     }
 }

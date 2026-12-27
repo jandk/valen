@@ -1,9 +1,9 @@
 package be.twofold.valen.core.audio.wave;
 
 import be.twofold.valen.core.audio.*;
-import be.twofold.valen.core.audio.riff.*;
 import be.twofold.valen.core.game.*;
 import wtf.reversed.toolbox.io.*;
+import wtf.reversed.toolbox.type.*;
 
 import java.io.*;
 import java.util.*;
@@ -23,14 +23,14 @@ public final class WaveReader implements AssetReader.Binary<Audio, Asset> {
     }
 
     @Override
-    public Audio read(BinarySource source, Asset asset, LoadingContext context) throws IOException {
-        var waveFile = WaveFile.read(source);
+    public Audio read(BinaryReader reader, Asset asset, LoadingContext context) throws IOException {
+        var waveFile = WaveFile.read(reader);
         var format = waveFile.format();
 
         var formatTag = format.formatTag();
         var channelMask = 0;
         if (format.formatTag() == WAVE_FORMAT_EXTENSIBLE) {
-            var extensible = WaveFormatExtensible.read(BinarySource.wrap(format.extra()), format.bitsPerSample());
+            var extensible = WaveFormatExtensible.read(BinaryReader.wrap(format.extra()), format.bitsPerSample());
             formatTag = toFormatTag(extensible.subFormat());
             channelMask = extensible.channelMask();
         }
@@ -46,7 +46,7 @@ public final class WaveReader implements AssetReader.Binary<Audio, Asset> {
         var data = waveFile.data().payload();
         var codec = toCodec(format.bitsPerSample());
         var sampleRate = format.samplesPerSec();
-        var channels = AudioChannel.fromMask(channelMask, format.channels());
+        var layout = AudioChannelLayout.Speakers.fromMask(channelMask, format.channels());
         // We don't trust blockAlign
         var blockAlign = format.channels() * (format.bitsPerSample() / 8);
         var frameCount = data.length() / blockAlign;
@@ -54,7 +54,7 @@ public final class WaveReader implements AssetReader.Binary<Audio, Asset> {
         return new Audio(
             codec,
             sampleRate,
-            channels,
+            layout,
             frameCount,
             data.slice(0, frameCount * blockAlign)
         );
@@ -90,7 +90,7 @@ public final class WaveReader implements AssetReader.Binary<Audio, Asset> {
         return new Audio(
             AudioCodec.MS_ADPCM,
             format.samplesPerSec(),
-                AudioChannel.fromMask(0, channels),
+            AudioChannelLayout.Speakers.fromMask(0, channels),
             frameCount,
             data,
             new AudioCodecInfo.MsAdpcm(blockAlign, samplesPerBlock, adpcm.coef())

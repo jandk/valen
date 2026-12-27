@@ -48,21 +48,20 @@ class GltfSkeletonMapperTest {
 
     private static Skeleton chainSkeleton() {
         var bones = List.of(
-            bone("root", -1, 0),
-            bone("mid", 0, 1),
-            bone("leaf", 1, 2)
+            bone("root", -1, Vector3.ZERO),
+            bone("mid", 0, new Vector3(-1.0f, 0.0f, 0.0f)),
+            bone("leaf", 1, new Vector3(-1.0f, 0.0f, 0.0f))
         );
         return new Skeleton(bones, Axis.Z);
     }
 
-    private static Bone bone(String name, int parent, int index) {
+    private static Bone bone(String name, int parent, Vector3 translation) {
         return new Bone(
             name,
             parent,
+            translation,
             Quaternion.IDENTITY,
-            Vector3.ONE,
-            Vector3.ZERO,
-            Matrix4.fromTranslation(new Vector3(index, 0.0f, 0.0f))
+            Vector3.ONE
         );
     }
 

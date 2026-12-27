@@ -3,7 +3,7 @@ package be.twofold.valen.ui.component.audioviewer;
 import be.twofold.valen.core.audio.*;
 import wtf.reversed.toolbox.collect.*;
 
-import static be.twofold.valen.core.audio.AudioChannel.*;
+import java.util.*;
 
 final class Downmix {
     private static final float UNIT = 1.0f;
@@ -16,102 +16,118 @@ final class Downmix {
     // equal spread
     private static final float S1_2 = 0.7071067811865476f; // Math.sqrt(1.0 / 2.0)
 
-    private static final float[] TO_MONO = {
-        M3DB, // FRONT_LEFT
-        M3DB, // FRONT_RIGHT
-        UNIT, // FRONT_CENTER
-        0.0f, // LOW_FREQUENCY, not mixed
-        M6DB, // BACK_LEFT
-        M6DB, // BACK_RIGHT
-        0.0f, // FRONT_LEFT_OF_CENTER, unused
-        0.0f, // FRONT_RIGHT_OF_CENTER, unused
-        M6DB, // BACK_CENTER
-        M6DB, // SIDE_LEFT
-        M6DB, // SIDE_RIGHT
-        UNIT, // TOP_CENTER
-        M6DB, // TOP_FRONT_LEFT
-        M3DB, // TOP_FRONT_CENTER
-        M6DB, // TOP_FRONT_RIGHT
-        M9DB, // TOP_BACK_LEFT
-        0.0f, // TOP_BACK_CENTER
-        M9DB, // TOP_BACK_RIGHT
+    private static final float[][] TO_MONO = {
+        {M3DB}, // FRONT_LEFT
+        {M3DB}, // FRONT_RIGHT
+        {UNIT}, // FRONT_CENTER
+        {0.0f}, // LOW_FREQUENCY, not mixed
+        {M6DB}, // BACK_LEFT
+        {M6DB}, // BACK_RIGHT
+        {0.0f}, // FRONT_LEFT_OF_CENTER, unused
+        {0.0f}, // FRONT_RIGHT_OF_CENTER, unused
+        {M6DB}, // BACK_CENTER
+        {M6DB}, // SIDE_LEFT
+        {M6DB}, // SIDE_RIGHT
+        {UNIT}, // TOP_CENTER
+        {M6DB}, // TOP_FRONT_LEFT
+        {M3DB}, // TOP_FRONT_CENTER
+        {M6DB}, // TOP_FRONT_RIGHT
+        {M9DB}, // TOP_BACK_LEFT
+        {0.0f}, // TOP_BACK_CENTER
+        {M9DB}, // TOP_BACK_RIGHT
     };
 
-    private static final float[] TO_STEREO = {
-        UNIT, 0.0f, // FRONT_LEFT
-        0.0f, UNIT, // FRONT_RIGHT
-        M3DB, M3DB, // FRONT_CENTER
-        0.0f, 0.0f, // LOW_FREQUENCY, not mixed
-        M3DB, 0.0f, // BACK_LEFT
-        0.0f, M3DB, // BACK_RIGHT
-        0.0f, 0.0f, // FRONT_LEFT_OF_CENTER, unused
-        0.0f, 0.0f, // FRONT_RIGHT_OF_CENTER, unused
-        M3DB, M3DB, // BACK_CENTER
-        M3DB, 0.0f, // SIDE_LEFT
-        0.0f, M3DB, // SIDE_RIGHT
-        S1_2, S1_2, // TOP_CENTER
-        M3DB, 0.0f, // TOP_FRONT_LEFT
-        M6DB, M6DB, // TOP_FRONT_CENTER
-        0.0f, M3DB, // TOP_FRONT_RIGHT
-        M6DB, 0.0f, // TOP_BACK_LEFT
-        0.0f, 0.0f, // TOP_BACK_CENTER
-        0.0f, M6DB, // TOP_BACK_RIGHT
+    private static final float[][] TO_STEREO = {
+        {UNIT, 0.0f}, // FRONT_LEFT
+        {0.0f, UNIT}, // FRONT_RIGHT
+        {M3DB, M3DB}, // FRONT_CENTER
+        {0.0f, 0.0f}, // LOW_FREQUENCY, not mixed
+        {M3DB, 0.0f}, // BACK_LEFT
+        {0.0f, M3DB}, // BACK_RIGHT
+        {0.0f, 0.0f}, // FRONT_LEFT_OF_CENTER, unused
+        {0.0f, 0.0f}, // FRONT_RIGHT_OF_CENTER, unused
+        {M3DB, M3DB}, // BACK_CENTER
+        {M3DB, 0.0f}, // SIDE_LEFT
+        {0.0f, M3DB}, // SIDE_RIGHT
+        {S1_2, S1_2}, // TOP_CENTER
+        {M3DB, 0.0f}, // TOP_FRONT_LEFT
+        {M6DB, M6DB}, // TOP_FRONT_CENTER
+        {0.0f, M3DB}, // TOP_FRONT_RIGHT
+        {M6DB, 0.0f}, // TOP_BACK_LEFT
+        {0.0f, 0.0f}, // TOP_BACK_CENTER
+        {0.0f, M6DB}, // TOP_BACK_RIGHT
     };
 
-    static Audio downmix(Audio source, int channels) {
+    static Audio downmix(Audio source, int outputs) {
         if (source.codec() != AudioCodec.PCM_S16_LE) {
             throw new UnsupportedOperationException("Unsupported codec: " + source.codec());
         }
 
-        int[] indices = source.channels().stream()
-            .mapToInt(AudioChannel::ordinal)
-            .toArray();
-
-        var target = Bytes.allocate(source.frameCount() * channels * Short.BYTES);
-        switch (channels) {
-            case 1 -> downmixMono(source, target, indices);
-            case 2 -> downmixStereo(source, target, indices);
-            default -> throw new UnsupportedOperationException("Unsupported number of channels: " + channels);
-        }
+        var gains = switch (source.layout()) {
+            case AudioChannelLayout.Speakers speakers -> speakerGains(speakers, outputs);
+            case AudioChannelLayout.Ambisonic ambisonic -> ambisonicGains(ambisonic.count(), outputs);
+            case AudioChannelLayout.Anonymous anonymous -> anonymousGains(anonymous.count(), outputs);
+        };
 
         return new Audio(
             source.codec(),
             source.sampleRate(),
-            channels == 1 ? MONO : STEREO,
+            outputs == 1 ? AudioChannelLayout.Speakers.MONO : AudioChannelLayout.Speakers.STEREO,
             source.frameCount(),
-            target
+            mix(source, gains)
         );
     }
 
-    private static void downmixMono(Audio src, Bytes.Mutable dst, int[] channels) {
-        var source = src.data().asShorts();
-        var target = dst.asShorts();
-        int channelCount = channels.length;
-        for (int i = 0, lim = src.frameCount(); i < lim; i++) {
-            float sum = 0.0f;
-            for (int c = 0; c < channelCount; c++) {
-                int sample = source.get(i * channelCount + c);
-                sum += sample * TO_MONO[channels[c]];
-            }
-            target.set(i, (short) packSample(sum));
+    private static float[][] speakerGains(AudioChannelLayout.Speakers speakers, int outputs) {
+        var table = outputs == 1 ? TO_MONO : TO_STEREO;
+        var gains = new float[speakers.count()][];
+        for (int c = 0; c < speakers.count(); c++) {
+            gains[c] = table[speakers.channels().get(c).ordinal()];
         }
+        return gains;
     }
 
-    private static void downmixStereo(Audio src, Bytes.Mutable dst, int[] channels) {
-        var source = src.data().asShorts();
-        var target = dst.asShorts();
-        int channelCount = channels.length;
-        for (int i = 0, lim = src.frameCount(); i < lim; i++) {
-            float sumL = 0.0f;
-            float sumR = 0.0f;
-            for (int c = 0; c < channelCount; c++) {
-                int sample = source.get(i * channelCount + c);
-                sumL += sample * TO_STEREO[channels[c] * 2/**/];
-                sumR += sample * TO_STEREO[channels[c] * 2 + 1];
-            }
-            target.set(i * 2/**/, (short) packSample(sumL));
-            target.set(i * 2 + 1, (short) packSample(sumR));
+    private static float[][] ambisonicGains(int count, int outputs) {
+        var gains = new float[count][outputs];
+        if (outputs == 1) {
+            gains[0][0] = UNIT;
+        } else {
+            gains[0] = new float[]{M6DB, +M6DB}; // L = 0.5 * (W + Y)
+            gains[1] = new float[]{M6DB, -M6DB}; // R = 0.5 * (W - Y)
         }
+        return gains;
+    }
+
+    private static float[][] anonymousGains(int count, int outputs) {
+        var gains = new float[count][outputs];
+        gains[0][0] = UNIT;
+        if (outputs == 2 && count > 1) {
+            gains[1][1] = UNIT;
+        }
+        return gains;
+    }
+
+    private static Bytes mix(Audio source, float[][] gains) {
+        var inputs = gains.length;
+        var outputs = gains[0].length;
+        var src = source.data().asShorts();
+        var dst = Shorts.allocate(source.frameCount() * outputs);
+
+        var sums = new float[outputs];
+        for (int f = 0, lim = source.frameCount(); f < lim; f++) {
+            Arrays.fill(sums, 0.0f);
+            for (int i = 0; i < inputs; i++) {
+                int sample = src.get(f * inputs + i);
+                for (int o = 0; o < outputs; o++) {
+                    sums[o] += sample * gains[i][o];
+                }
+            }
+            for (int o = 0; o < outputs; o++) {
+                dst.set(f * outputs + o, (short) packSample(sums[o]));
+            }
+        }
+
+        return dst.asBytes();
     }
 
     private static int packSample(float sample) {

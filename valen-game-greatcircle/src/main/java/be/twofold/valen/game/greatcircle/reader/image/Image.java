@@ -1,45 +1,26 @@
 package be.twofold.valen.game.greatcircle.reader.image;
 
-import be.twofold.valen.game.idtech.reader.image.*;
 import wtf.reversed.toolbox.collect.*;
 import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
 import java.util.*;
-import java.util.stream.*;
 
 public record Image(
     ImageHeader header,
-    List<ImageSlice> sliceInfos,
-    Bytes[] slices
+    List<ImageMipInfo> mipInfos,
+    Bytes[] mipData
 ) {
-    public static Image read(BinarySource source) throws IOException {
-        var header = ImageHeader.read(source);
+    public static Image read(BinaryReader reader) throws IOException {
+        var header = ImageHeader.read(reader);
 
-        var numSlices = header.mipCount() * Math.max(header.count(), 1);
-        if (header.type() == TextureType.TT_CUBIC) {
-            numSlices *= 6;
+        var mipInfos = reader.readObjects(header.totalMipCount(), ImageMipInfo::read);
+        var mipData = new Bytes[mipInfos.size()];
+        for (var i = header.numStreamedMips(); i < mipInfos.size(); i++) {
+            mipData[i] = reader.readBytes(mipInfos.get(i).size());
         }
 
-        var slices = new Bytes[numSlices];
-        var sliceInfos = source.readObjects(numSlices, ImageSlice::read);
-        for (int i = header.startMip(); i < sliceInfos.size(); i++) {
-            slices[i] = source.readBytes(sliceInfos.get(i).size());
-        }
-
-        source.expectEnd();
-
-        return new Image(
-            header,
-            sliceInfos,
-            slices
-        );
-    }
-
-    public int minMip() {
-        return IntStream.range(0, slices.length)
-            .filter(i -> slices[i] != null)
-            .findFirst()
-            .orElse(-1);
+        reader.expectEnd();
+        return new Image(header, mipInfos, mipData);
     }
 }

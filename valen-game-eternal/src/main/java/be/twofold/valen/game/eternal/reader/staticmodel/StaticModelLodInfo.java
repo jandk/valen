@@ -8,7 +8,7 @@ import java.io.*;
 
 public record StaticModelLodInfo(
     int numVertices,
-    int numEdges,
+    int numIndices,
     int vertexMask,
     Vector3 negBounds,
     Vector3 posBounds,
@@ -19,25 +19,25 @@ public record StaticModelLodInfo(
     float unkFloat2,
     float unkFloat3
 ) implements LodInfo {
-    public static StaticModelLodInfo read(BinarySource source) throws IOException {
-        source.expectInt(-2);
-        var numVertices = source.readInt();
-        var numEdges = source.readInt();
-        var flags = source.readInt();
-        var negBounds = Vector3.read(source);
-        var posBounds = Vector3.read(source);
-        var vertexOffset = Vector3.read(source);
-        var vertexScale = source.readFloat();
-        var uvOffset = Vector2.read(source);
-        var uvScale = source.readFloat();
-        source.expectInt(0);
-        var unkFloat1 = source.readFloat();
-        var unkFloat2 = source.readFloat();
-        source.expectInt(0x724c4d42);
+    public static StaticModelLodInfo read(BinaryReader reader) throws IOException {
+        reader.expectInt(-2);
+        var numVertices = reader.readInt();
+        var numIndices = reader.readInt();
+        var flags = reader.readInt();
+        var negBounds = Vector3.read(reader);
+        var posBounds = Vector3.read(reader);
+        var vertexOffset = Vector3.read(reader);
+        var vertexScale = reader.readFloat();
+        var uvOffset = Vector2.read(reader);
+        var uvScale = reader.readFloat();
+        reader.expectInt(0);
+        var unkFloat1 = reader.readFloat();
+        var unkFloat2 = reader.readFloat();
+        reader.expectInt(0x724c4d42);
 
         return new StaticModelLodInfo(
             numVertices,
-            numEdges,
+            numIndices,
             flags,
             negBounds,
             posBounds,
@@ -48,11 +48,5 @@ public record StaticModelLodInfo(
             unkFloat1,
             unkFloat2
         );
-    }
-
-    @Override
-    public int numFaces() {
-        assert numEdges % 3 == 0;
-        return numEdges / 3;
     }
 }

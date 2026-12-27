@@ -18,8 +18,8 @@ public final class StrandsHairReader implements AssetReader.Binary<Model, DarkAg
     }
 
     @Override
-    public Model read(BinarySource source, DarkAgesAsset asset, LoadingContext context) throws IOException {
-        var strandsHair = StrandsHair.read(source);
+    public Model read(BinaryReader reader, DarkAgesAsset asset, LoadingContext context) throws IOException {
+        var strandsHair = StrandsHair.read(reader);
 
         var segments = getSegments(strandsHair.strands());
         var positions = getPositions(
@@ -36,7 +36,7 @@ public final class StrandsHairReader implements AssetReader.Binary<Model, DarkAg
     private Ints getSegments(Ints strands) {
         var segments = Ints.allocate(strands.length());
         segments.set(0, strands.get(0) - 1);
-        for (var i = 1; i < segments.length() - 1; i++) {
+        for (var i = 1; i < segments.length(); i++) {
             segments.set(i, strands.get(i) - strands.get(i - 1) - 1);
         }
         return segments;

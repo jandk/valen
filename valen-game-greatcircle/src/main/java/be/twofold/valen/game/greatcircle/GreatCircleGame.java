@@ -32,6 +32,7 @@ public final class GreatCircleGame implements Game {
         new RenderParmReader(),
         new StaticModelReader(true)
     );
+    private static final String SOUNDBANK_NAME = "sound";
 
     private final Path base;
     private final PackageMapSpec spec;
@@ -59,32 +60,52 @@ public final class GreatCircleGame implements Game {
 
     @Override
     public List<String> archiveNames() {
-        return spec.maps().stream()
+        List<String> names = spec.maps().stream()
             .map(SpecMap::name)
-            .toList();
+            .collect(Collectors.toList());
+        names.add(SOUNDBANK_NAME);
+        return names;
     }
 
     @Override
     public AssetLoader open(String name) throws IOException {
-        var loadedResources = ResourcesIndex.build(filterResources(spec, name), masks);
+        if (!name.equals(SOUNDBANK_NAME)) {
+            return openArchive(name);
+        } else {
+            return openSoundbank();
+        }
+    }
+
+    private AssetLoader openArchive(String name) throws IOException {
+        var loadedResources = ResourcesIndex.build(filterResources(spec, name), masks, commonResources.sources().keySet());
 
         var archive = Archive.layered(
             Archive.of(loadedResources.assets()),
             Archive.of(commonResources.assets())
         );
 
-        var sources = new HashMap<Path, BinarySource>();
+        var sources = new HashMap<Path, BinaryReader>();
         sources.putAll(streamDbIndex.sources());
         sources.putAll(commonResources.sources());
         sources.putAll(loadedResources.sources());
+
+        var shared = new HashSet<Path>();
+        shared.addAll(streamDbIndex.sources().keySet());
+        shared.addAll(commonResources.sources().keySet());
+
         var storageManager = new GreatCircleStorageManager(
             sources,
-            streamDbIndex.sources().keySet(),
+            shared,
             streamDbIndex.index(),
             decompressors
         );
 
         return new AssetLoader(archive, storageManager, List.copyOf(ASSET_READERS));
+    }
+
+    private AssetLoader openSoundbank() throws IOException {
+        var path = base.resolve(SOUNDBANK_NAME);
+        return SoundbankIndex.build(path);
     }
 
     private StreamDbIndex loadStreamDbIndex(PackageMapSpec spec) throws IOException {
@@ -114,8 +135,16 @@ public final class GreatCircleGame implements Game {
 
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         // Unload for the next game
         DECL_READER.clearCache();
+        closeAll(commonResources.sources());
+        closeAll(streamDbIndex.sources());
+    }
+
+    private void closeAll(Map<Path, BinaryReader> sources) throws IOException {
+        for (var reader : sources.values()) {
+            reader.close();
+        }
     }
 }

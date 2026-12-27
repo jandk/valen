@@ -2,8 +2,10 @@ package be.twofold.valen.export.dds;
 
 import be.twofold.valen.core.export.*;
 import be.twofold.valen.core.texture.*;
+import wtf.reversed.toolbox.io.*;
 
 import java.io.*;
+import java.nio.*;
 
 public final class DdsExporter extends TextureExporter {
     public DdsExporter() {
@@ -43,11 +45,12 @@ public final class DdsExporter extends TextureExporter {
     }
 
     @Override
-    protected void doExport(Texture texture, OutputStream out) throws IOException {
-        out.write(createHeader(texture).toBuffer().array());
-        for (var surface : texture.surfaces()) {
-            try (var in = surface.data().asInputStream()) {
-                in.transferTo(out);
+    protected void doExport(Texture texture, BinaryWriter writer) throws IOException {
+        writer.order(ByteOrder.LITTLE_ENDIAN);
+        createHeader(texture).writeTo(writer);
+        for (var mips : texture.layers()) {
+            for (var surface : mips) {
+                writer.writeBytes(surface.data());
             }
         }
     }
@@ -69,7 +72,7 @@ public final class DdsExporter extends TextureExporter {
             }
         }
 
-        int pitchOrLinearSize = computePitchOrLinearSize(texture.width(), texture.height(), texture.depthOrLayers(), format);
+        int pitchOrLinearSize = computePitchOrLinearSize(texture.width(), texture.height(), texture.depth(), format);
         flags |= format.isCompressed() ? DdsHeader.DDSD_LINEARSIZE : DdsHeader.DDSD_PITCH;
 
         var pixelFormat = createPixelFormat();
@@ -82,7 +85,7 @@ public final class DdsExporter extends TextureExporter {
                 flags |= DdsHeader.DDSD_DEPTH;
                 caps1 |= DdsHeader.DDSCAPS_COMPLEX;
                 caps2 |= DdsHeader.DDSCAPS2_VOLUME;
-                depth = texture.depthOrLayers();
+                depth = texture.depth();
             }
             case CUBE_MAP -> {
                 caps1 |= DdsHeader.DDSCAPS_COMPLEX;
@@ -97,7 +100,7 @@ public final class DdsExporter extends TextureExporter {
         return switch (format) {
             case R8_UNORM,
                  R8_SRGB -> DxgiFormat.R8_UNORM;
-            case R8G8_UNORM -> DxgiFormat.R8G8_UNORM;
+            case R8G8_UNORM, L8A8_UNORM -> DxgiFormat.R8G8_UNORM;
             case R8G8B8_UNORM,
                  R8G8B8A8_UNORM -> DxgiFormat.R8G8B8A8_UNORM;
             case R8G8B8_SRGB,
@@ -138,17 +141,16 @@ public final class DdsExporter extends TextureExporter {
     }
 
     private DdsHeaderDxt10 createHeaderDxt10(Texture texture, DxgiFormat format) {
-        var dimension = switch (texture.kind()) {
-            case TEXTURE_1D -> DdsHeaderDxt10.DDS_DIMENSION_TEXTURE1D;
-            case TEXTURE_2D, CUBE_MAP -> DdsHeaderDxt10.DDS_DIMENSION_TEXTURE2D;
-            case TEXTURE_3D -> DdsHeaderDxt10.DDS_DIMENSION_TEXTURE3D;
-        };
-        var miscFlag = texture.kind() == TextureKind.CUBE_MAP ? DdsHeaderDxt10.DDS_RESOURCE_MISC_TEXTURECUBE : 0;
-        var arraySize = switch (texture.kind()) {
-            case TEXTURE_1D, TEXTURE_2D -> texture.depthOrLayers();
-            case TEXTURE_3D -> 1;
-            case CUBE_MAP -> texture.depthOrLayers() / 6;
-        };
+        var dimension = texture.kind() == TextureKind.TEXTURE_3D
+            ? DdsHeaderDxt10.DDS_DIMENSION_TEXTURE3D
+            : DdsHeaderDxt10.DDS_DIMENSION_TEXTURE2D;
+        var miscFlag = texture.kind() == TextureKind.CUBE_MAP
+            ? DdsHeaderDxt10.DDS_RESOURCE_MISC_TEXTURECUBE
+            : 0;
+        var arraySize = texture.kind() == TextureKind.TEXTURE_2D
+            ? texture.layerCount()
+            : 1;
+
         return new DdsHeaderDxt10(
             format.getCode(),
             dimension,
@@ -172,7 +174,7 @@ public final class DdsExporter extends TextureExporter {
                  BC6H_UF16, BC6H_SF16,
                  BC7_UNORM, BC7_UNORM_SRGB -> blocksX * blocksY * depth * 16;
             // For uncompressed formats, pitch is the size of a row in bytes
-            default -> (width * format.bitsPerPixel() + 7) / 8;
+            default -> Math.ceilDiv(width * format.bitsPerPixel(), 8);
         };
     }
 }
